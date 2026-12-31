@@ -4,7 +4,7 @@ Shared GitHub actions and Go packages for the pipelines of applications that dep
 
 An application's workflow calls an action from here, pinned by commit, and each of its steps is one line. The logic is in Go, with tests, and not in shell inside a workflow.
 
-**Status:** being set up. There is one reusable workflow, [`go-checks`](#go-checks), and one package, [`gha`](#gha). There is no action and no release yet. The repository is private, and nothing outside it calls it.
+**Status:** being set up. There is one reusable workflow, [`go-checks`](#go-checks), and two packages, [`gha`](#gha) and [`contract`](#contract). There is no action and no release yet. The repository is private, and nothing outside it calls it.
 
 ## What it holds, and will
 
@@ -18,7 +18,7 @@ An application's workflow calls an action from here, pinned by commit, and each 
 | `actions/<name>/` | Composite actions, each a few lines that build a command and call it |
 | `.github/workflows/<name>.yml` | Reusable workflows, and this repository's own CI |
 
-Each is added by its own pull request. A path that doesn't exist yet isn't built yet: so far there are `gha/` and the workflows.
+Each is added by its own pull request. A path that doesn't exist yet isn't built yet: so far there are `gha/`, `contract/` and the workflows.
 
 ## Using it
 
@@ -86,6 +86,34 @@ func main() {
 	os.Exit(runner.Exit(run(runner)))
 }
 ```
+
+## contract
+
+What the foundation promises an application, and what it asks of one. An application's pipeline is allowed what is its own by name or by tag and is refused anything else, so a deployment has to name things the foundation's way. This package is where the right name comes from. It holds names only and reaches nothing in AWS.
+
+```go
+app, err := contract.NewApplication("booking")
+cluster := app.Cluster()                        // booking
+family, err := app.TaskDefinition("edge")       // booking-edge
+group, err := app.LogGroup("edge")              // /booking/edge
+tags := app.Tags()                              // application = booking
+role := app.Role(contract.ExecutionRole)        // aws-foundation-app-booking-execution
+```
+
+| What | Named |
+| --- | --- |
+| The ECS cluster | `<name>` |
+| A task definition's family, a target group | `<name>-<part>`; a target group within 32 characters |
+| A log group | `/<name>/<part>` |
+| One of its own secrets, an image repository | `<name>/<part>` |
+| A security group, a rule on the shared listener, a Cloud Map namespace | Tagged `application` = `<name>` when it is made |
+| The roles the foundation makes | `aws-foundation-app-<name>-` and `deploy`, `execution`, `migrate-execution` or `task` |
+
+A name is a lowercase letter, then lowercase letters, digits and single hyphens, 27 characters at most. A part is checked too, so that it can't make a name that reaches outside the application's own.
+
+It also reads what the foundation publishes as SSM parameters, typed: `ReadNetwork`, `ReadFrontDoor`, `ReadCluster`, `ReadDatabase`, and an application's `Read` for its roles and its registry. The caller hands it something that fetches parameters by path. An account without a front door or a cluster, or one that doesn't list the application, answers `ErrAbsent`.
+
+**These names are the foundation's.** They are also in `aws-foundation`, and until one package serves both, the two are kept in step by hand. One test lists every name as plain text, with the foundation's commit it was compared with.
 
 ## What it never holds
 
