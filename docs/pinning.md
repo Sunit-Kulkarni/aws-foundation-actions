@@ -39,8 +39,6 @@ Before merging a raise:
 2. **Read what changed in the code** between the two commits, for a release that touches what you use. `https://github.com/<owner>/aws-foundation-actions/compare/<old sha>...<new sha>` shows it.
 3. **Let the caller's own checks run** on the pull request.
 
-While this repository is private, only the owner's other private repositories can call it, and Dependabot needs to be given access to it to see new releases.
-
 ## The Go packages
 
 A Go program that imports a package from here pins it in its `go.mod`, as any module. `go get <module>@vX.Y.Z` raises it.

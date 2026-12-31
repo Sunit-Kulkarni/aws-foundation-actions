@@ -6,7 +6,7 @@ import (
 )
 
 func TestAnApplicationsNameFollowsTheFoundationsRules(t *testing.T) {
-	for _, name := range []string{"booking", "trainer-booking", "a", "app2", "a-1-b", strings.Repeat("a", MaxApplicationName)} {
+	for _, name := range []string{"booking", "parcel-tracking", "a", "app2", "a-1-b", strings.Repeat("a", MaxApplicationName)} {
 		if _, err := NewApplication(name); err != nil {
 			t.Errorf("%q was refused: %v", name, err)
 		}
@@ -64,8 +64,8 @@ func TestAPartCantReachOutsideTheApplication(t *testing.T) {
 }
 
 func TestATargetGroupsNameFitsElasticLoadBalancing(t *testing.T) {
-	a := mustApplication(t, "trainer-booking")
-	if name, err := a.TargetGroup("edge"); err != nil || name != "trainer-booking-edge" {
+	a := mustApplication(t, "parcel-tracking")
+	if name, err := a.TargetGroup("edge"); err != nil || name != "parcel-tracking-edge" {
 		t.Errorf("TargetGroup() = %q, %v", name, err)
 	}
 	// 15 and a hyphen and 16 make 32, which fits; one more doesn't.

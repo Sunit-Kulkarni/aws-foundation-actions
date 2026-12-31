@@ -32,6 +32,8 @@ Keep them to a minimum: use clear names first. Put what a reader still needs in 
 
 One change per pull request. Say what changed and how you checked it. Pull requests are squash-merged, so the title becomes the commit subject.
 
+A pull request from outside the repository waits for the owner's approval before its checks run.
+
 ## Dependencies
 
 Dependabot checks Go modules and GitHub Actions weekly. Security fixes share one pull request, as do minor and patch updates, and as do major updates: read a major one's release notes before merging it. Every action is pinned by its full commit SHA, with the tag as a comment. The versions of golangci-lint, actionlint and govulncheck in `go-checks.yml` are updated by hand.

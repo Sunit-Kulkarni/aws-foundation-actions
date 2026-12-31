@@ -60,7 +60,7 @@ Every trial removes what it made. A trial that fails, as opposed to being refuse
 - **Run it before the application's first deployment.** If the cluster exists, the check stops without touching it.
 - **An expected refusal of the sign-in isn't confirmed here.** The sign-in action fails the same way for a refusal as for a workflow without `id-token: write`. Read that step's log.
 - **With no role given, nothing reaches AWS.** The sign-in is skipped and so is every step after it.
-- **It works from another repository only once this repository is public.** See [how a reusable workflow finds its own code](architecture.md#how-a-reusable-workflow-finds-its-own-code).
+- **It checks out this repository** to run its own code. See [how a reusable workflow finds its own code](architecture.md#how-a-reusable-workflow-finds-its-own-code).
 
 ## The command by itself
 

@@ -32,4 +32,4 @@ caller's workflow            a few lines, pinned by commit SHA
 
 `verify-deploy-role.yml` runs in the caller's job, where `uses: ./` means the caller's repository. So it checks out this repository at the commit the caller named, from `job.workflow_repository` and `job.workflow_sha`, and uses the action from that checkout.
 
-A caller in another repository can do that once this repository is public. While it is private, a caller's token can't read it.
+A caller's token can read this repository because it is public.

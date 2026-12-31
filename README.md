@@ -4,7 +4,7 @@ Shared GitHub workflows, an action and Go packages for the pipelines of applicat
 
 A caller's workflow is a few lines that name a workflow here by commit. The logic is in Go, with tests, and not in shell inside a workflow.
 
-**Status:** [`v0.1.0`](CHANGELOG.md) is released. The repository is private. `go-checks` is in daily use. `verify-deploy-role` has not run against AWS.
+**Status:** [`v0.1.0`](CHANGELOG.md) is released. `go-checks` is in daily use. `verify-deploy-role` has not run against AWS.
 
 ## What is here
 
@@ -28,7 +28,7 @@ jobs:
       runner: ubuntu-26.04-arm
 ```
 
-The caller passes the runner; nothing here names a runner's vendor. While the repository is private, GitHub lets only the owner's other private repositories call it.
+The caller passes the runner; nothing here names a runner's vendor.
 
 **To work on it,** you need [Go](https://go.dev/dl/) 1.27.5+. No AWS account is needed.
 
