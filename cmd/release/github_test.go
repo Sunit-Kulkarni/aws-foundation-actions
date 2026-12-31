@@ -40,7 +40,7 @@ func TestWhatIsAskedOfGitHub(t *testing.T) {
 		"GET /repos/owner/repo/git/matching-refs/tags/v": `[{"ref":"refs/tags/v0.1.0"},{"ref":"refs/tags/v0.2.0"}]`,
 		"GET /repos/owner/repo/commits/main":             `{"sha":"` + commit + `"}`,
 		"GET /repos/owner/repo/commits/" + commit + "/check-runs": `{"total_count":2,"check_runs":[
-			{"name":"Lint","status":"completed","conclusion":"success","details_url":"https://github.example/o/r/actions/runs/11/job/5"},
+			{"id":77,"name":"Lint","status":"completed","conclusion":"success","details_url":"https://github.example/o/r/actions/runs/11/job/5"},
 			{"name":"Other","status":"queued","conclusion":null,"details_url":"https://elsewhere.example/1"}]}`,
 		"POST /repos/owner/repo/releases": `{"html_url":"https://github.example/o/r/releases/tag/v0.3.0"}`,
 	}}
@@ -52,7 +52,7 @@ func TestWhatIsAskedOfGitHub(t *testing.T) {
 		t.Errorf("head = %q, %v", head, err)
 	}
 	checks, err := hub.checks(t.Context(), commit)
-	if err != nil || len(checks) != 2 || checks[0] != (check{"Lint", "completed", "success", "11"}) || checks[1] != (check{"Other", "queued", "", ""}) {
+	if err != nil || len(checks) != 2 || checks[0] != (check{"Lint", "completed", "success", "11", 77}) || checks[1] != (check{"Other", "queued", "", "", 0}) {
 		t.Errorf("checks = %+v, %v", checks, err)
 	}
 	address, err := hub.publish(t.Context(), "v0.3.0", commit, "The notes.")

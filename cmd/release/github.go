@@ -85,6 +85,7 @@ func (g github) checks(ctx context.Context, commit string) ([]check, error) {
 	var got struct {
 		Total  int `json:"total_count"`
 		Checks []struct {
+			ID                       int64
 			Name, Status, Conclusion string
 			Details                  string `json:"details_url"`
 		} `json:"check_runs"`
@@ -97,7 +98,7 @@ func (g github) checks(ctx context.Context, commit string) ([]check, error) {
 	}
 	all := make([]check, 0, len(got.Checks))
 	for _, c := range got.Checks {
-		found := check{name: c.Name, status: c.Status, conclusion: c.Conclusion}
+		found := check{name: c.Name, status: c.Status, conclusion: c.Conclusion, id: c.ID}
 		if in := run.FindStringSubmatch(c.Details); in != nil {
 			found.run = in[1]
 		}

@@ -21,7 +21,7 @@ gh workflow run release.yml --ref main -f version=vX.Y.Z -f dry-run=false
 | --- | --- |
 | A version that isn't above every released one | A release is never made twice, and never below another |
 | A run that isn't on `main`, or `main` having moved since it started | The release is of `main`'s newest commit |
-| A commit with a check that failed, hasn't finished, or with no checks | Only checked code is released |
+| A commit with a check that failed, hasn't finished, or with no checks | Only checked code is released. A check that ran more than once counts by its newest run, so an earlier dry run that failed isn't in the way |
 | A version with no entry in the changelog, or an empty one | The entry is the release's notes |
 
 ## After a release

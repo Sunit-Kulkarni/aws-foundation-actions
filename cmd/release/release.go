@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/Sunit-Kulkarni/aws-foundation-actions/gha"
@@ -21,11 +23,13 @@ type hub interface {
 	publish(ctx context.Context, tag, commit, notes string) (string, error)
 }
 
-// check is one check of a commit.
+// check is one run of a check of a commit.
 type check struct {
 	name, status, conclusion string
 	// run is the workflow run the check belongs to, if any.
 	run string
+	// id orders the runs of one check: a newer run has a higher one.
+	id int64
 }
 
 // release checks everything a release requires and then makes it, or with
@@ -97,12 +101,24 @@ func isHead(ctx context.Context, github hub, commit string) error {
 }
 
 // passed says whether a commit's checks allow a release: there is at least
-// one, and each has finished and passed. The check of the release's own
-// run is left out, since it is still going.
+// one, and each has finished and passed.
+//
+// A check can have run more than once on a commit, and only its newest run
+// counts, as GitHub counts a required check: an older run says nothing
+// about the commit now. The release's own run is then left out, since it
+// is still going. Together these mean that an earlier run of the release
+// on the same commit, such as a dry run that failed, isn't in the way.
 func passed(checks []check, ownRun string) error {
+	newest := map[string]check{}
+	for _, c := range checks {
+		if seen, is := newest[c.name]; !is || c.id > seen.id {
+			newest[c.name] = c
+		}
+	}
 	var counted int
 	var not []string
-	for _, c := range checks {
+	for _, name := range slices.Sorted(maps.Keys(newest)) {
+		c := newest[name]
 		if ownRun != "" && c.run == ownRun {
 			continue
 		}

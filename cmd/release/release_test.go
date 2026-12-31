@@ -47,8 +47,8 @@ func ready() (*fake, map[string]string) {
 	return &fake{
 		tagged: []string{"v0.1.0", "v-not-a-release", "v0.1"}, main: commit,
 		checked: []check{
-			{"Build and test", "completed", "success", "11"}, {"Lint", "completed", "success", "11"},
-			{"Optional", "completed", "skipped", "11"}, {"Release", "in_progress", "", "22"},
+			{"Build and test", "completed", "success", "11", 1}, {"Lint", "completed", "success", "11", 2},
+			{"Optional", "completed", "skipped", "11", 3}, {"Release", "in_progress", "", "22", 9},
 		},
 		fail: map[string]error{},
 	}, map[string]string{
@@ -79,6 +79,22 @@ func TestAReleaseIsMadeWithItsNotes(t *testing.T) {
 		if !strings.Contains(out, line) {
 			t.Errorf("printed %q, which lacks %q", out, line)
 		}
+	}
+}
+
+// An earlier run of the release on the same commit is a check of that
+// commit too. One that failed, such as a dry run for a version that was
+// mistyped, mustn't be in the way of the next: only the newest run of a
+// check counts, and for the release that is the run itself.
+func TestAnEarlierRunOfTheReleaseIsntInTheWay(t *testing.T) {
+	f, env := ready()
+	f.checked = append(f.checked,
+		check{"Release", "completed", "failure", "20", 5}, check{"Release", "completed", "success", "19", 4},
+		// A check that failed and passed when it was run again.
+		check{"Flaky", "completed", "failure", "11", 6}, check{"Flaky", "completed", "success", "13", 8},
+	)
+	if _, err := try(t, f, env); err != nil || len(f.published) != 1 {
+		t.Errorf("%v, published %v", err, f.published)
 	}
 }
 
@@ -113,9 +129,13 @@ func TestWhatAReleaseRequiresIsRefusedOtherwise(t *testing.T) {
 		"main moves while the checks are read": {func(f *fake, _ map[string]string) {
 			f.duringChecks = func() { f.main = strings.Repeat("f", 40) }
 		}, "main has moved since this run started"},
+		// A check that ran again counts by its newest run, whichever way.
+		"a check passed and then failed on a newer run": {func(f *fake, _ map[string]string) {
+			f.checked = append(f.checked, check{"Lint", "completed", "failure", "12", 7})
+		}, "Lint ended as failure"},
 		"a check failed":             {func(f *fake, _ map[string]string) { f.checked[1].conclusion = "failure" }, "haven't all passed: Lint ended as failure"},
 		"a check was cancelled":      {func(f *fake, _ map[string]string) { f.checked[0].conclusion = "cancelled" }, "Build and test ended as cancelled"},
-		"a check hasn't finished":    {func(f *fake, _ map[string]string) { f.checked[0] = check{"Build and test", "in_progress", "", "11"} }, "Build and test hasn't finished"},
+		"a check hasn't finished":    {func(f *fake, _ map[string]string) { f.checked[0] = check{"Build and test", "in_progress", "", "11", 1} }, "Build and test hasn't finished"},
 		"no check but the release's": {func(f *fake, _ map[string]string) { f.checked = f.checked[3:] }, "the commit has no checks"},
 		"no check at all":            {func(f *fake, _ map[string]string) { f.checked = nil }, "the commit has no checks"},
 		"the tags can't be listed":   {func(f *fake, _ map[string]string) { f.fail["tags"] = errors.New("no network") }, "list the tags: no network"},
