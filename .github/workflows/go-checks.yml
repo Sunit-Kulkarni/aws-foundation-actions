@@ -1,0 +1,105 @@
+# The checks every Go repository here runs on a pull request. A caller names
+# this workflow by commit and passes its own runner:
+#
+#   jobs:
+#     checks:
+#       uses: <owner>/aws-foundation-actions/.github/workflows/go-checks.yml@<sha> # vX.Y.Z
+#       with:
+#         runner: ${{ vars.RUNNER || 'ubuntu-26.04-arm' }}
+name: Go checks
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        description: The runner for both jobs. The caller chooses; no vendor is named here
+        type: string
+        default: ubuntu-26.04-arm
+      goflags:
+        description: GOFLAGS for the build and the tests, such as -trimpath to share a cache with another job
+        type: string
+        default: ""
+      cache-dependency-path:
+        description: The files whose change makes a new Go cache
+        type: string
+        default: go.sum
+      scan:
+        description: The command that fails on an AWS account ID or an email address in a tracked file. Empty to skip it
+        type: string
+        default: go run ./internal/repocheck
+      actionlint-version:
+        description: The version of actionlint that checks the caller's workflows and actions. Empty to skip it
+        type: string
+        default: v1.7.12
+      golangci-lint-version:
+        type: string
+        default: v2.16.0
+      govulncheck-version:
+        type: string
+        default: v1.11.0
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build and test
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 15
+    env:
+      GOFLAGS: ${{ inputs.goflags }}
+      SCAN: ${{ inputs.scan }}
+      ACTIONLINT_VERSION: ${{ inputs.actionlint-version }}
+      GOVULNCHECK_VERSION: ${{ inputs.govulncheck-version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: ${{ inputs.cache-dependency-path }}
+
+      - name: Build
+        run: go build ./...
+
+      - name: go vet
+        if: ${{ !cancelled() }}
+        run: go vet ./...
+
+      - name: Unit tests
+        if: ${{ !cancelled() }}
+        run: go test ./...
+
+      - name: No account IDs or emails
+        if: ${{ !cancelled() && inputs.scan != '' }}
+        run: $SCAN
+
+      - name: Workflows and actions are well formed
+        if: ${{ !cancelled() && inputs.actionlint-version != '' }}
+        run: go run "github.com/rhysd/actionlint/cmd/actionlint@${ACTIONLINT_VERSION}"
+
+      - name: govulncheck
+        if: ${{ !cancelled() }}
+        run: go run "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}" ./...
+
+  lint:
+    name: Lint
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            ${{ inputs.cache-dependency-path }}
+            .golangci.yml
+
+      - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
+        with:
+          version: ${{ inputs.golangci-lint-version }}

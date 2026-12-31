@@ -1,0 +1,8 @@
+.DS_Store
+.env
+.env.*
+*.test
+*.out
+/bin/
+# go build ./... writes this while the scan is the only command.
+/repocheck
