@@ -1,5 +1,5 @@
 name: Verify deploy role
-description: Run one step of the check that an application's deploy role does what the foundation says. The job signs in to AWS first.
+description: Run one step of the check that an application's deploy role does what the foundation says. The job sets up Go and signs in to AWS first.
 inputs:
   run:
     description: "The step: sign-in, own, refusals or tasks"
@@ -38,11 +38,6 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-      with:
-        go-version-file: ${{ github.action_path }}/../../go.mod
-        cache-dependency-path: ${{ github.action_path }}/../../go.sum
-
     - id: run
       shell: bash
       working-directory: ${{ github.action_path }}/../..

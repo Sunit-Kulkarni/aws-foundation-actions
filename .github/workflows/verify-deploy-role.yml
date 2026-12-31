@@ -95,6 +95,23 @@ jobs:
           path: .aws-foundation-actions
           persist-credentials: false
 
+      # Go for the action's command, set up here and not in the action: only
+      # here is it known where this repository was checked out, and the
+      # cache takes no path with ".." in it.
+      #
+      # The cache's key comes from the action's file as well as go.sum, so
+      # that this job has a cache of its own. A cache is saved once for a
+      # key and never replaced. With go.sum alone, this job would share a
+      # key with any other job of the caller that builds the same module,
+      # and whichever finished first after go.sum changed would save its
+      # own, smaller cache for the other to restore from then on.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: .aws-foundation-actions/go.mod
+          cache-dependency-path: |
+            .aws-foundation-actions/go.sum
+            .aws-foundation-actions/actions/verify-deploy-role/action.yml
+
       # Without a role there is nothing to sign in as, and the sign-in action
       # would go on with whatever credentials the runner has. Otherwise it is
       # allowed to fail: the next step compares how it ended with what was

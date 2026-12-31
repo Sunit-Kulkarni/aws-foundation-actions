@@ -191,7 +191,7 @@ Its inputs are environment variables: `APPLICATION`, `DEPLOY_ROLE`, `ROLE_SESSIO
 - **Every step that reaches AWS first checks that the job is the deploy role,** with this run's session. A runner can have AWS credentials of its own, and the sign-in action goes on without a role and reports success. Without that check a step could try things in someone else's account. With no role given, the sign-in is skipped and nothing reaches AWS.
 - **It holds the concurrency group `foundation-<application>-<environment>`** and never cancels a run in progress. **An application's deployment must hold the same group,** because this check makes and deletes the application's ECS cluster.
 - **The tasks run only if an image is given.**
-- **It checks out this repository at the commit the caller named,** to use the action `actions/verify-deploy-role`, which sets up Go and runs one subcommand of the command. A caller in another repository can do that once this repository is public: while it is private, a caller's token can't read it.
+- **It checks out this repository at the commit the caller named,** to use the action `actions/verify-deploy-role`, which runs one subcommand of the command. The workflow sets up Go for it, once, because only there is it known where this repository was checked out. A caller in another repository can do that once this repository is public: while it is private, a caller's token can't read it.
 
 This repository's own checks call the workflow with no role and `expect-sign-in: refused`, which runs the sign-in step and nothing in AWS.
 
