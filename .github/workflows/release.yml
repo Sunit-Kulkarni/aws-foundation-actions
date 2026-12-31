@@ -1,0 +1,51 @@
+# Makes a release: a tag on main's newest commit, if its checks passed, with
+# the version's entry in CHANGELOG.md as the notes. Started by hand, from
+# main. It checks and releases nothing unless dry-run is turned off.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to release, as vMAJOR.MINOR.PATCH
+        type: string
+        required: true
+      dry-run:
+        description: Check everything and release nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release
+    runs-on: ${{ vars.RUNNER || 'ubuntu-26.04-arm' }}
+    timeout-minutes: 10
+    permissions:
+      # To make the tag and the release, and to read the commit's checks.
+      contents: write
+      checks: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A cache of this job's own: see verify-deploy-role.yml for why.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            .github/workflows/release.yml
+
+      - env:
+          VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry-run }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: go run ./cmd/release

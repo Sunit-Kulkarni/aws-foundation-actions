@@ -7,3 +7,4 @@
 # go build ./... writes this while the scan is the only command.
 /repocheck
 /verify-deploy-role
+/release
