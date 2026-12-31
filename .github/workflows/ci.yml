@@ -19,5 +19,3 @@ jobs:
     with:
       # A setting of this repository. Without it, GitHub's own runner.
       runner: ${{ vars.RUNNER || 'ubuntu-26.04-arm' }}
-      # No dependency yet, so no go.sum.
-      cache-dependency-path: go.mod

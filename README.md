@@ -4,7 +4,7 @@ Shared GitHub actions and Go packages for the pipelines of applications that dep
 
 An application's workflow calls an action from here, pinned by commit, and each of its steps is one line. The logic is in Go, with tests, and not in shell inside a workflow.
 
-**Status:** being set up. There is one reusable workflow, [`go-checks`](#go-checks), and two packages, [`gha`](#gha) and [`contract`](#contract). There is no action and no release yet. The repository is private, and nothing outside it calls it.
+**Status:** being set up. There is one reusable workflow, [`go-checks`](#go-checks), and four packages: [`gha`](#gha), [`contract`](#contract), [`signin`](#signin) and [`workload`](#workload). There is no action and no release yet. The repository is private, and nothing outside it calls it.
 
 ## What it holds, and will
 
@@ -13,12 +13,12 @@ An application's workflow calls an action from here, pinned by commit, and each 
 | `contract/` | The foundation's names: parameter paths, the tag that says whose a resource is, role names, and the naming rules an application follows |
 | `gha/` | What a command tells a GitHub Actions runner: step outputs, the job summary, masking, errors |
 | `signin/` | Verifying who a job is signed in as |
-| `workload/` | Making and removing an application's own resources, and running a task |
+| `workload/` | Trying what an application's role may do: making one of each of its things and removing it |
 | `cmd/<name>/` | One Go command for each action |
 | `actions/<name>/` | Composite actions, each a few lines that build a command and call it |
 | `.github/workflows/<name>.yml` | Reusable workflows, and this repository's own CI |
 
-Each is added by its own pull request. A path that doesn't exist yet isn't built yet: so far there are `gha/`, `contract/` and the workflows.
+Each is added by its own pull request. A path that doesn't exist yet isn't built yet: so far there are `gha/`, `contract/`, `signin/`, `workload/` and the workflows.
 
 ## Using it
 
@@ -114,6 +114,37 @@ A name is a lowercase letter, then lowercase letters, digits and single hyphens,
 It also reads what the foundation publishes as SSM parameters, typed: `ReadNetwork`, `ReadFrontDoor`, `ReadCluster`, `ReadDatabase`, and an application's `Read` for its roles and its registry. The caller hands it something that fetches parameters by path. An account without a front door or a cluster, or one that doesn't list the application, answers `ErrAbsent`.
 
 **These names are the foundation's.** They are also in `aws-foundation`, and until one package serves both, the two are kept in step by hand. One test lists every name as plain text, with the foundation's commit it was compared with.
+
+## signin
+
+Checks who a job is signed in to AWS as.
+
+A job signs in with AWS's own action, `aws-actions/configure-aws-credentials`, pinned by commit. This repository doesn't do that again. `Verify` then asks AWS who the job is and compares the answer with the role, the account and the session name the job meant, so that a job never goes on as someone else.
+
+## workload
+
+Tries what an application's role may do in the account it deploys to. Each trial makes one of the application's own things, named or tagged as [`contract`](#contract) says, removes it again, and reports AWS's answer: allowed or refused.
+
+**It is not a way to deploy.** It keeps nothing in place. An application's real resources are made by its own deployment tool. This is for checking a role before an application's first deployment: as the application's role to see that it is allowed its own, and with another application's name to see that it is refused another's.
+
+| Trial | Makes, then removes |
+| --- | --- |
+| `TryCluster` | The ECS cluster, named after the application |
+| `TryLogGroup` | The log group `/<name>/try-<mark>`, with how long it keeps |
+| `TrySecret` | The secret `<name>/try-<mark>`, with a value that is no secret |
+| `TrySecurityGroup` | A security group with the application's tag, and a rule that lets its own members in |
+| `TryNamespace` | A Cloud Map namespace with the application's tag |
+| `TryFrontDoor` | The target group `<name>-<mark>`, and a rule with the application's tag on the shared listener |
+
+- **A refusal is the answer, not a failure.** An `Outcome` says which step AWS refused and why, in AWS's words. Anything else that goes wrong is an error, because it says nothing about what the role may do.
+- **A trial leaves nothing behind.** What it made is removed whether it was allowed, refused part-way, failed or cancelled. What can't be removed is an error that names it.
+- **Each trial marks its things' names** with four characters drawn at random, so trials that overlap don't make the same thing, short of drawing the same mark, and none takes a name an application uses.
+- **The cluster is the exception:** a role is allowed it only under the application's own name. `TryCluster` looks first, and if the cluster is there it stops without touching it. The look and the create are two calls, so **`TryCluster` must not run twice at once for one application in one account, nor beside its first deployment.** Whoever calls it keeps that from happening, as a workflow does with a concurrency group.
+- **The trial's rule matches a path nothing serves,** so no request reaches the empty target group while the rule is there. Its priority is the caller's to choose: one that no rule of the listener has.
+- **`Refused` and `Reason`** read AWS's answer. **`Parameters`** reads the foundation's SSM parameters, and is what `contract` reads through.
+- **Not here yet:** registering a task definition, and running a task once.
+
+Every test runs against a fake that records the calls and answers what the test sets. **None of it has run against AWS yet.**
 
 ## What it never holds
 

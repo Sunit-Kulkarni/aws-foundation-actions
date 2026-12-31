@@ -1,3 +1,25 @@
 module github.com/Sunit-Kulkarni/aws-foundation-actions
 
 go 1.27.5
+
+require (
+	github.com/aws/aws-sdk-go-v2 v1.51.5
+	github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.96.4
+	github.com/aws/aws-sdk-go-v2/service/ec2 v1.358.3
+	github.com/aws/aws-sdk-go-v2/service/ecs v1.109.5
+	github.com/aws/aws-sdk-go-v2/service/elasticloadbalancingv2 v1.68.6
+	github.com/aws/aws-sdk-go-v2/service/secretsmanager v1.53.6
+	github.com/aws/aws-sdk-go-v2/service/servicediscovery v1.52.6
+	github.com/aws/aws-sdk-go-v2/service/ssm v1.86.6
+	github.com/aws/aws-sdk-go-v2/service/sts v1.57.6
+	github.com/aws/smithy-go v1.34.0
+)
+
+require (
+	github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.8.4 // indirect
+	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.23 // indirect
+	github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.23 // indirect
+	github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.23 // indirect
+	github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.34 // indirect
+	github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.23 // indirect
+)
