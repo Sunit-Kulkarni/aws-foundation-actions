@@ -45,6 +45,12 @@ func TestARefusedStepIsTheOutcomeAndNothingIsLeft(t *testing.T) {
 			if err != nil || outcome.Allowed() || !strings.Contains(outcome.Refused, "AccessDeniedException: as AWS says it") || outcome.Thing != tr.thing {
 				t.Errorf("%s: %s refused: outcome %+v, %v", name, refused, outcome, err)
 			}
+			// It was refused outright only if nothing had been made: none
+			// of the calls before this one has something to take back.
+			nothingMade := len(tr.removed(i)) == 0
+			if outcome.RefusedOutright() != nothingMade {
+				t.Errorf("%s: %s refused: made %v, outright %v, with %v to take back", name, refused, outcome.Made, outcome.RefusedOutright(), tr.removed(i))
+			}
 			if want := slices.Concat(tr.calls[:i+1], tr.removed(i)); !slices.Equal(f.calls, want) {
 				t.Errorf("%s: %s refused: called %v, want %v", name, refused, f.calls, want)
 			}

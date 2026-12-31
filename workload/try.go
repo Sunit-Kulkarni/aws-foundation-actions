@@ -14,7 +14,17 @@ type Outcome struct {
 	// Refused is the step AWS refused and its reason in AWS's words. It is
 	// empty when every step was allowed.
 	Refused string
+	// Made is what AWS let the trial make before it was through: the steps
+	// that left something to remove. A trial refused at its second step
+	// was still allowed its first, and a caller that expects a refusal has
+	// to know that.
+	Made []string
 }
+
+// RefusedOutright says whether AWS refused the trial before it made
+// anything. That is what being refused another application's things means:
+// a refusal that comes after something was made is not one.
+func (o Outcome) RefusedOutright() bool { return o.Refused != "" && len(o.Made) == 0 }
 
 // Allowed says whether AWS allowed every step of the trial.
 func (o Outcome) Allowed() bool { return o.Refused == "" }
@@ -42,7 +52,11 @@ func try(ctx context.Context, thing string, steps ...step) (Outcome, error) {
 	var failed error
 	done := 0
 	for ; done < len(steps) && failed == nil; done++ {
-		if err := steps[done].do(ctx); Refused(err) {
+		err := steps[done].do(ctx)
+		if err == nil && steps[done].undo != nil {
+			outcome.Made = append(outcome.Made, steps[done].what)
+		}
+		if Refused(err) {
 			outcome.Refused = steps[done].what + ": " + Reason(err)
 			break
 		} else if err != nil {

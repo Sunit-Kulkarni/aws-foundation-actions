@@ -4,7 +4,7 @@ Shared GitHub actions and Go packages for the pipelines of applications that dep
 
 An application's workflow calls an action from here, pinned by commit, and each of its steps is one line. The logic is in Go, with tests, and not in shell inside a workflow.
 
-**Status:** being set up. There is one reusable workflow, [`go-checks`](#go-checks), and four packages: [`gha`](#gha), [`contract`](#contract), [`signin`](#signin) and [`workload`](#workload). There is no action and no release yet. The repository is private, and nothing outside it calls it.
+**Status:** being set up. There is one reusable workflow, [`go-checks`](#go-checks), four packages: [`gha`](#gha), [`contract`](#contract), [`signin`](#signin) and [`workload`](#workload), and one command: [`verify-deploy-role`](#verify-deploy-role). There is no action and no release yet. The repository is private, and nothing outside it calls it.
 
 ## What it holds, and will
 
@@ -18,7 +18,7 @@ An application's workflow calls an action from here, pinned by commit, and each 
 | `actions/<name>/` | Composite actions, each a few lines that build a command and call it |
 | `.github/workflows/<name>.yml` | Reusable workflows, and this repository's own CI |
 
-Each is added by its own pull request. A path that doesn't exist yet isn't built yet: so far there are `gha/`, `contract/`, `signin/`, `workload/` and the workflows.
+Each is added by its own pull request. A path that doesn't exist yet isn't built yet: so far there are `gha/`, `contract/`, `signin/`, `workload/`, `cmd/verify-deploy-role/` and the workflows.
 
 ## Using it
 
@@ -138,7 +138,7 @@ Tries what an application's role may do in the account it deploys to. Each trial
 | `TryTaskDefinition` | A task definition `<name>-try-<mark>` that names the application's execution role and task role. Nothing runs |
 | `RunOnce` | The cluster, a log group and a task definition, and runs the task once on Fargate |
 
-- **A refusal is the answer, not a failure.** An `Outcome` says which step AWS refused and why, in AWS's words. Anything else that goes wrong is an error, because it says nothing about what the role may do.
+- **A refusal is the answer, not a failure.** An `Outcome` says which step AWS refused and why, in AWS's words. It also says what the trial was let make before that, so that a caller expecting a refusal can tell one that came outright from one that came after something was made. Anything else that goes wrong is an error, because it says nothing about what the role may do.
 - **A trial leaves nothing behind.** What it made is removed whether it was allowed, refused part-way, failed or cancelled. What can't be removed is an error that names it.
 - **Each trial marks its things' names** with four characters drawn at random, so trials that overlap don't make the same thing, short of drawing the same mark, and none takes a name an application uses.
 - **The cluster is the exception:** a role is allowed it only under the application's own name. `TryCluster` looks first, and if the cluster is there it stops without touching it. The look and the create are two calls, so **`TryCluster` must not run twice at once for one application in one account, nor beside its first deployment.** Whoever calls it keeps that from happening, as a workflow does with a concurrency group.
@@ -162,3 +162,24 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## Licence
 
 Not chosen yet. Until it is, all rights are reserved.
+
+## verify-deploy-role
+
+A command, in `cmd/verify-deploy-role`, that checks the role an application's pipeline deploys with: that it is allowed the application's own things and refused another application's. Each subcommand is one step of a workflow, after the job has signed in with `aws-actions/configure-aws-credentials`.
+
+| Subcommand | Does |
+| --- | --- |
+| `sign-in` | Compares how the sign-in step ended with what was expected, allowed or refused. When the job was let in, checks that it is the role it asked for. Sets the output `signed-in` |
+| `own` | Tries each of the application's own things with [`workload`](#workload). Each must be allowed |
+| `refusals` | Tries the same things under another application's name. Each must be refused before anything is made: a refusal at a later step doesn't count |
+
+Its inputs are environment variables: `APPLICATION`, `DEPLOY_ROLE`, `ROLE_SESSION`, `EXPECT_SIGN_IN`, `SIGN_IN_OUTCOME` and `RULE_PRIORITY`. What it needs to know of the account, it reads from the parameters the foundation publishes.
+
+- **Every row is tried, also after one that came out wrong,** and the job's summary gets a table of what was tried, what was expected and what AWS answered, with account IDs hidden. The run fails if any row differs.
+- **One row is to learn:** whether the application's role can make a Cloud Map namespace with its tag. The foundation leaves out the permission that might be needed, and only AWS says whether it is. That row reports and never fails the run for its answer.
+- **A trial that fails, as opposed to being refused, fails the run** whatever was expected: it says nothing about the role and may have left something behind.
+- **An expected refusal of the sign-in can't be confirmed here.** The sign-in action fails the same way for a refusal as for anything else, such as a workflow without `id-token: write`. The summary says to read that step's log.
+- **The trials of one application in one account must not overlap,** nor run beside its first deployment. The workflow that calls this holds a concurrency group for that.
+- **Not here yet:** running a task to see what it is handed, the action, and the reusable workflow.
+
+**It has not run against AWS.** Its tests use a stub in place of the trials.
