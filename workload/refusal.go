@@ -32,3 +32,9 @@ func Reason(err error) string {
 	}
 	return strings.TrimSpace(answered.ErrorCode() + ": " + answered.ErrorMessage())
 }
+
+// isCode says whether err is an answer from AWS with the code.
+func isCode(err error, code string) bool {
+	var answered smithy.APIError
+	return errors.As(err, &answered) && answered.ErrorCode() == code
+}

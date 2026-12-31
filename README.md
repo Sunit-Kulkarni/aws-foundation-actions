@@ -135,6 +135,8 @@ Tries what an application's role may do in the account it deploys to. Each trial
 | `TrySecurityGroup` | A security group with the application's tag, and a rule that lets its own members in |
 | `TryNamespace` | A Cloud Map namespace with the application's tag |
 | `TryFrontDoor` | The target group `<name>-<mark>`, and a rule with the application's tag on the shared listener |
+| `TryTaskDefinition` | A task definition `<name>-try-<mark>` that names the application's execution role and task role. Nothing runs |
+| `RunOnce` | The cluster, a log group and a task definition, and runs the task once on Fargate |
 
 - **A refusal is the answer, not a failure.** An `Outcome` says which step AWS refused and why, in AWS's words. Anything else that goes wrong is an error, because it says nothing about what the role may do.
 - **A trial leaves nothing behind.** What it made is removed whether it was allowed, refused part-way, failed or cancelled. What can't be removed is an error that names it.
@@ -142,7 +144,10 @@ Tries what an application's role may do in the account it deploys to. Each trial
 - **The cluster is the exception:** a role is allowed it only under the application's own name. `TryCluster` looks first, and if the cluster is there it stops without touching it. The look and the create are two calls, so **`TryCluster` must not run twice at once for one application in one account, nor beside its first deployment.** Whoever calls it keeps that from happening, as a workflow does with a concurrency group.
 - **The trial's rule matches a path nothing serves,** so no request reaches the empty target group while the rule is there. Its priority is the caller's to choose: one that no rule of the listener has.
 - **`Refused` and `Reason`** read AWS's answer. **`Parameters`** reads the foundation's SSM parameters, and is what `contract` reads through.
-- **Not here yet:** registering a task definition, and running a task once.
+- **`RunOnce` says what became of the task** as well as whether AWS allowed each step: whether the container ran at all, its exit code, why the task stopped in AWS's words, and the first lines it printed if any are asked for. A container that failed and a task that ECS couldn't start, for want of its image or of a secret, are both allowed trials, told apart by `Started`. It waits ten minutes at most, and a task still running then, or when the run is cancelled, is stopped. A task that ECS doesn't show in its first moments is waited for, and what it printed is read page by page, because the log group is deleted afterwards.
+- **`RunOnce` makes the cluster,** so it has `TryCluster`'s limit: not twice at once for one application and account, nor beside a first deployment.
+- **A retired task definition stays listed as inactive.** Deleting it for good is a permission an application's role isn't given.
+- **Not here:** a service. Whether a trial of one is needed isn't decided.
 
 Every test runs against a fake that records the calls and answers what the test sets. **None of it has run against AWS yet.**
 
