@@ -34,7 +34,7 @@ One change per pull request. Say what changed and how you checked it. Pull reque
 
 ## Dependencies
 
-Dependabot checks Go modules and GitHub Actions weekly. Security fixes share one pull request, as do minor and patch updates, and as do major updates: read a major one's release notes before merging it. Every action is pinned by its full commit SHA, with the tag as a comment. The versions of golangci-lint, actionlint and govulncheck in `ci.yml` are updated by hand.
+Dependabot checks Go modules and GitHub Actions weekly. Security fixes share one pull request, as do minor and patch updates, and as do major updates: read a major one's release notes before merging it. Every action is pinned by its full commit SHA, with the tag as a comment. The versions of golangci-lint, actionlint and govulncheck in `go-checks.yml` are updated by hand.
 
 ## Documentation
 

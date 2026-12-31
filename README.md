@@ -4,7 +4,7 @@ Shared GitHub actions and Go packages for the pipelines of applications that dep
 
 An application's workflow calls an action from here, pinned by commit, and each of its steps is one line. The logic is in Go, with tests, and not in shell inside a workflow.
 
-**Status:** being set up. There are two reusable workflows, [`go-checks`](#go-checks) and [`verify-deploy-role`](#verify-deploy-role), one action, four packages: [`gha`](#gha), [`contract`](#contract), [`signin`](#signin) and [`workload`](#workload), and one command: [`verify-deploy-role`](#verify-deploy-role). There is no release yet. The repository is private, and nothing outside it calls it.
+**Status:** before its first release. There are two reusable workflows, [`go-checks`](#go-checks) and [`verify-deploy-role`](#verify-deploy-role), one action, four packages: [`gha`](#gha), [`contract`](#contract), [`signin`](#signin) and [`workload`](#workload), and one command: [`verify-deploy-role`](#verify-deploy-role). There is no release yet. The repository is private, and nothing outside it calls it.
 
 ## What it holds, and will
 
@@ -22,7 +22,7 @@ Each is added by its own pull request. A path that doesn't exist yet isn't built
 
 ## Using it
 
-Not yet. When there is a release, a caller will name an action or a workflow by the release's full commit SHA, with the tag as a comment:
+There is no release yet. When there is, a caller names an action or a workflow by the release's full commit SHA, with the tag as a comment:
 
 ```yaml
 - uses: Sunit-Kulkarni/aws-foundation-actions/actions/<name>@<sha> # vX.Y.Z
@@ -31,6 +31,11 @@ Not yet. When there is a release, a caller will name an action or a workflow by 
 A tag can be moved and a commit can't, and the shared code runs with the caller's own access to AWS. So read what changed before raising the SHA.
 
 While the repository is private, GitHub lets only the owner's other private repositories call it.
+
+- [docs/pinning.md](docs/pinning.md): how to pin, and how Dependabot raises a pin.
+- [docs/versions.md](docs/versions.md): what a version promises, and what may change before `v1.0.0`.
+- [CHANGELOG.md](CHANGELOG.md): what each release changed, and what hasn't run against AWS.
+- [SECURITY.md](SECURITY.md): whose access the shared code runs with, and how to report a problem.
 
 ## Runners
 
@@ -64,6 +69,40 @@ jobs:
 | `golangci-lint-version`, `govulncheck-version` | `v2.16.0`, `v1.11.0` | |
 
 The scan is the caller's own command for now: this repository's isn't offered to callers yet.
+
+## verify-deploy-role
+
+A command, in `cmd/verify-deploy-role`, that checks the role an application's pipeline deploys with: that it is allowed the application's own things and refused another application's. Each subcommand is one step of a workflow, after the job has signed in with `aws-actions/configure-aws-credentials`.
+
+| Subcommand | Does |
+| --- | --- |
+| `sign-in` | Compares how the sign-in step ended with what was expected, allowed or refused. When the job was let in, checks that it is the role it asked for. Sets the output `signed-in` |
+| `own` | Tries each of the application's own things with [`workload`](#workload). Each must be allowed |
+| `refusals` | Tries the same things under another application's name. Each must be refused before anything is made: a refusal at a later step doesn't count |
+| `tasks` | Runs two tasks with the role that starts a service's tasks. One is handed the password of the login a service uses: it must run and print how long the password is, which is all it prints. The other is handed the password of the login that owns the database: ECS must fail to start it because the secret can't be read, and for no other reason |
+
+Its inputs are environment variables: `APPLICATION`, `DEPLOY_ROLE`, `ROLE_SESSION`, `EXPECT_SIGN_IN`, `SIGN_IN_OUTCOME` and `RULE_PRIORITY`, and for `tasks` also `DATABASE`, `IMAGE` and `ARCHITECTURE`. What it needs to know of the account, it reads from the parameters the foundation publishes.
+
+- **Every row is tried, also after one that came out wrong,** and the job's summary gets a table of what was tried, what was expected and what AWS answered, with account IDs hidden. The run fails if any row differs.
+- **One row is to learn:** whether the application's role can make a Cloud Map namespace with its tag. The foundation leaves out the permission that might be needed, and only AWS says whether it is. That row reports and never fails the run for its answer.
+- **A trial that fails, as opposed to being refused, fails the run** whatever was expected: it says nothing about the role and may have left something behind.
+- **An expected refusal of the sign-in can't be confirmed here.** The sign-in action fails the same way for a refusal as for anything else, such as a workflow without `id-token: write`. The summary says to read that step's log.
+- **The trials of one application in one account must not overlap,** nor run beside its first deployment. The reusable workflow holds a concurrency group for that.
+
+### The workflow and the action
+
+`.github/workflows/verify-deploy-role.yml` is the whole check as one job, for an application's repository to call. [`examples/verify-deploy-role.yml`](examples/verify-deploy-role.yml) is a caller.
+
+- **The caller passes the runner,** with GitHub's own as the default, and the application, the environment and the Region. The deploy role's ARN is a secret.
+- **It signs in with `aws-actions/configure-aws-credentials`,** pinned by commit, and lets that step fail: the next step compares how it ended with what was expected. The steps after it run only if the job is signed in.
+- **Every step that reaches AWS first checks that the job is the deploy role,** with this run's session. A runner can have AWS credentials of its own, and the sign-in action goes on without a role and reports success. Without that check a step could try things in someone else's account. With no role given, the sign-in is skipped and nothing reaches AWS.
+- **It holds the concurrency group `foundation-<application>-<environment>`** and never cancels a run in progress. **An application's deployment must hold the same group,** because this check makes and deletes the application's ECS cluster.
+- **The tasks run only if an image is given.**
+- **It checks out this repository at the commit the caller named,** to use the action `actions/verify-deploy-role`, which runs one subcommand of the command. The workflow sets up Go for it, once, because only there is it known where this repository was checked out. A caller in another repository can do that once this repository is public: while it is private, a caller's token can't read it.
+
+This repository's own checks call the workflow with no role and `expect-sign-in: refused`, which runs the sign-in step and nothing in AWS.
+
+**It has not run against AWS.** The command's tests use a stub in place of the trials.
 
 ## gha
 
@@ -161,38 +200,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
-Not chosen yet. Until it is, all rights are reserved.
-
-## verify-deploy-role
-
-A command, in `cmd/verify-deploy-role`, that checks the role an application's pipeline deploys with: that it is allowed the application's own things and refused another application's. Each subcommand is one step of a workflow, after the job has signed in with `aws-actions/configure-aws-credentials`.
-
-| Subcommand | Does |
-| --- | --- |
-| `sign-in` | Compares how the sign-in step ended with what was expected, allowed or refused. When the job was let in, checks that it is the role it asked for. Sets the output `signed-in` |
-| `own` | Tries each of the application's own things with [`workload`](#workload). Each must be allowed |
-| `refusals` | Tries the same things under another application's name. Each must be refused before anything is made: a refusal at a later step doesn't count |
-| `tasks` | Runs two tasks with the role that starts a service's tasks. One is handed the password of the login a service uses: it must run and print how long the password is, which is all it prints. The other is handed the password of the login that owns the database: ECS must fail to start it because the secret can't be read, and for no other reason |
-
-Its inputs are environment variables: `APPLICATION`, `DEPLOY_ROLE`, `ROLE_SESSION`, `EXPECT_SIGN_IN`, `SIGN_IN_OUTCOME` and `RULE_PRIORITY`, and for `tasks` also `DATABASE`, `IMAGE` and `ARCHITECTURE`. What it needs to know of the account, it reads from the parameters the foundation publishes.
-
-- **Every row is tried, also after one that came out wrong,** and the job's summary gets a table of what was tried, what was expected and what AWS answered, with account IDs hidden. The run fails if any row differs.
-- **One row is to learn:** whether the application's role can make a Cloud Map namespace with its tag. The foundation leaves out the permission that might be needed, and only AWS says whether it is. That row reports and never fails the run for its answer.
-- **A trial that fails, as opposed to being refused, fails the run** whatever was expected: it says nothing about the role and may have left something behind.
-- **An expected refusal of the sign-in can't be confirmed here.** The sign-in action fails the same way for a refusal as for anything else, such as a workflow without `id-token: write`. The summary says to read that step's log.
-- **The trials of one application in one account must not overlap,** nor run beside its first deployment. The reusable workflow holds a concurrency group for that.
-
-### The workflow and the action
-
-`.github/workflows/verify-deploy-role.yml` is the whole check as one job, for an application's repository to call. [`examples/verify-deploy-role.yml`](examples/verify-deploy-role.yml) is a caller.
-
-- **The caller passes the runner,** with GitHub's own as the default, and the application, the environment and the Region. The deploy role's ARN is a secret.
-- **It signs in with `aws-actions/configure-aws-credentials`,** pinned by commit, and lets that step fail: the next step compares how it ended with what was expected. The steps after it run only if the job is signed in.
-- **Every step that reaches AWS first checks that the job is the deploy role,** with this run's session. A runner can have AWS credentials of its own, and the sign-in action goes on without a role and reports success. Without that check a step could try things in someone else's account. With no role given, the sign-in is skipped and nothing reaches AWS.
-- **It holds the concurrency group `foundation-<application>-<environment>`** and never cancels a run in progress. **An application's deployment must hold the same group,** because this check makes and deletes the application's ECS cluster.
-- **The tasks run only if an image is given.**
-- **It checks out this repository at the commit the caller named,** to use the action `actions/verify-deploy-role`, which runs one subcommand of the command. The workflow sets up Go for it, once, because only there is it known where this repository was checked out. A caller in another repository can do that once this repository is public: while it is private, a caller's token can't read it.
-
-This repository's own checks call the workflow with no role and `expect-sign-in: refused`, which runs the sign-in step and nothing in AWS.
-
-**It has not run against AWS.** The command's tests use a stub in place of the trials.
+[Apache-2.0](LICENSE). See [NOTICE](NOTICE).
