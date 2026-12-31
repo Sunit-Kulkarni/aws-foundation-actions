@@ -17,6 +17,7 @@ type trials interface {
 	TryNamespace(context.Context) (workload.Outcome, error)
 	TryTaskDefinition(context.Context, workload.Task) (workload.Outcome, error)
 	TryFrontDoor(ctx context.Context, vpc, listener string, priority int32) (workload.Outcome, error)
+	RunOnce(context.Context, workload.Task) (workload.Ran, error)
 }
 
 // expect is what a row's trial is expected to be answered with.

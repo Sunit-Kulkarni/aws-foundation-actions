@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-var booking = map[string]string{"APPLICATION": "booking"}
+var booking = map[string]string{"APPLICATION": "booking", "DEPLOY_ROLE": deployRole}
 
 // Every one of the application's own things is tried, with what the
 // foundation publishes, and a run in which AWS allows each passes.
@@ -131,7 +131,7 @@ func TestInputsAreCheckedBeforeAnythingIsTried(t *testing.T) {
 		"a priority of zero":      {map[string]string{"APPLICATION": "booking", "RULE_PRIORITY": "0"}, "RULE_PRIORITY"},
 		"a priority too high":     {map[string]string{"APPLICATION": "booking", "RULE_PRIORITY": "50001"}, "RULE_PRIORITY"},
 		"a priority of words":     {map[string]string{"APPLICATION": "booking", "RULE_PRIORITY": "last"}, "RULE_PRIORITY"},
-		"an unlisted application": {map[string]string{"APPLICATION": "billing"}, "/foundation/applications/billing"},
+		"an unlisted application": {map[string]string{"APPLICATION": "billing", "DEPLOY_ROLE": deployRole}, "/foundation/applications/billing"},
 	} {
 		s := &stub{}
 		if _, err := job(t, s, test.env, "own"); err == nil || !strings.Contains(err.Error(), test.want) || len(s.tried) != 0 {
@@ -140,14 +140,14 @@ func TestInputsAreCheckedBeforeAnythingIsTried(t *testing.T) {
 	}
 	// A priority that is given is the one used.
 	s := &stub{}
-	if _, err := job(t, s, map[string]string{"APPLICATION": "booking", "RULE_PRIORITY": "20000"}, "own"); err != nil || !slices.Contains(s.tried, "booking: front door vpc-1 arn:listener 20000") {
+	if _, err := job(t, s, map[string]string{"APPLICATION": "booking", "DEPLOY_ROLE": deployRole, "RULE_PRIORITY": "20000"}, "own"); err != nil || !slices.Contains(s.tried, "booking: front door vpc-1 arn:listener 20000") {
 		t.Errorf("%v, tried %v", err, s.tried)
 	}
 }
 
 func TestAnUnknownSubcommandIsUsage(t *testing.T) {
 	for _, args := range [][]string{nil, {"deploy"}, {"own", "refusals"}} {
-		if _, err := job(t, &stub{}, booking, args...); err == nil || !strings.Contains(err.Error(), "usage: verify-deploy-role sign-in|own|refusals") {
+		if _, err := job(t, &stub{}, booking, args...); err == nil || !strings.Contains(err.Error(), "usage: verify-deploy-role sign-in|own|refusals|tasks") {
 			t.Errorf("%v: %v", args, err)
 		}
 	}

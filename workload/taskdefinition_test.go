@@ -23,7 +23,7 @@ func TestATaskDefinitionSaysWhatTheTaskIsHanded(t *testing.T) {
 		t.Errorf("definition: %+v", in)
 	}
 	c := in.ContainerDefinitions[0]
-	if len(in.ContainerDefinitions) != 1 || *c.Name != "try" || *c.Image != migration.Image || !slices.Equal(c.Command, migration.Command) || !*c.Essential {
+	if len(in.ContainerDefinitions) != 1 || *c.Name != "try" || *c.Image != migration.Image || !slices.Equal(c.EntryPoint, migration.EntryPoint) || !slices.Equal(c.Command, migration.Command) || !*c.Essential {
 		t.Errorf("container: %+v", c)
 	}
 	// In the names' order, whatever order the map gave them in.

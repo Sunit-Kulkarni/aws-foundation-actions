@@ -1,0 +1,62 @@
+name: Verify deploy role
+description: Run one step of the check that an application's deploy role does what the foundation says. The job signs in to AWS first.
+inputs:
+  run:
+    description: "The step: sign-in, own, refusals or tasks"
+    required: true
+  application:
+    description: The application's name
+    default: ""
+  deploy-role:
+    description: The ARN of the application's deploy role. Every step checks that the job is this role.
+    default: ""
+  role-session:
+    description: The session name given to the sign-in action
+    default: ""
+  expect-sign-in:
+    description: Whether the sign-in is expected to be allowed or refused
+    default: allowed
+  sign-in-outcome:
+    description: The outcome of the sign-in step, for sign-in
+    default: ""
+  rule-priority:
+    description: A priority that no rule of the shared listener has
+    default: ""
+  database:
+    description: The database whose logins the tasks are handed, for tasks
+    default: ""
+  image:
+    description: An image with a shell, named by its digest, for tasks
+    default: ""
+  architecture:
+    description: The image's architecture, ARM64 or X86_64, for tasks
+    default: ""
+outputs:
+  signed-in:
+    description: Whether the job is signed in to AWS, from the sign-in step
+    value: ${{ steps.run.outputs.signed-in }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: ${{ github.action_path }}/../../go.mod
+        cache-dependency-path: ${{ github.action_path }}/../../go.sum
+
+    - id: run
+      shell: bash
+      working-directory: ${{ github.action_path }}/../..
+      env:
+        # This repository's own command: the caller's build flags don't apply.
+        GOFLAGS: ""
+        STEP: ${{ inputs.run }}
+        APPLICATION: ${{ inputs.application }}
+        DEPLOY_ROLE: ${{ inputs.deploy-role }}
+        ROLE_SESSION: ${{ inputs.role-session }}
+        EXPECT_SIGN_IN: ${{ inputs.expect-sign-in }}
+        SIGN_IN_OUTCOME: ${{ inputs.sign-in-outcome }}
+        RULE_PRIORITY: ${{ inputs.rule-priority }}
+        DATABASE: ${{ inputs.database }}
+        IMAGE: ${{ inputs.image }}
+        ARCHITECTURE: ${{ inputs.architecture }}
+      run: go run ./cmd/verify-deploy-role "$STEP"

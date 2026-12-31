@@ -41,6 +41,9 @@ func check(ctx context.Context, runner *gha.Runner, connect func(context.Context
 	if err != nil {
 		return err
 	}
+	if err := verify(ctx, runner, aws); err != nil {
+		return err
+	}
 	found, err := read(ctx, aws, app)
 	if err != nil {
 		return err

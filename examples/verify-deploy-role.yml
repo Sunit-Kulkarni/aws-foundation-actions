@@ -1,0 +1,19 @@
+# In an application's repository, as .github/workflows/<name>.yml. The name
+# below is the one the deploy role's trust names.
+name: Deploy
+
+on:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    permissions:
+      contents: read
+      id-token: write
+    uses: <owner>/aws-foundation-actions/.github/workflows/verify-deploy-role.yml@<sha> # vX.Y.Z
+    with:
+      application: <name>
+      environment: staging
+      region: us-east-2
+    secrets:
+      deploy-role: ${{ secrets.DEPLOY_ROLE }}

@@ -25,8 +25,10 @@ type Task struct {
 	// Architecture is the image's: ARM64 or X86_64. Empty leaves it to
 	// Fargate's default, X86_64.
 	Architecture string
-	// Command is what the container runs.
-	Command []string
+	// EntryPoint and Command are what the container runs. An empty
+	// EntryPoint leaves the image's own, which then gets Command as its
+	// arguments.
+	EntryPoint, Command []string
 	// Secrets are handed to the container as environment variables: each
 	// variable's name, and the ARN of the secret its value is fetched from,
 	// which may end in a JSON key. ECS fetches them as the execution role
@@ -57,7 +59,7 @@ func (w Workload) definition(task Task, family, group string, arn *string) step 
 			Cpu:                     aws.String("256"), Memory: aws.String("512"),
 			ExecutionRoleArn: &task.ExecutionRole, TaskRoleArn: &task.TaskRole,
 			ContainerDefinitions: []ecstypes.ContainerDefinition{{
-				Name: aws.String(container), Image: &task.Image, Command: task.Command, Essential: aws.Bool(true),
+				Name: aws.String(container), Image: &task.Image, EntryPoint: task.EntryPoint, Command: task.Command, Essential: aws.Bool(true),
 				LogConfiguration: &ecstypes.LogConfiguration{LogDriver: ecstypes.LogDriverAwslogs, Options: map[string]string{
 					"awslogs-group": group, "awslogs-region": task.Region, "awslogs-stream-prefix": container,
 				}},

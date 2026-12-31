@@ -19,3 +19,18 @@ jobs:
     with:
       # A setting of this repository. Without it, GitHub's own runner.
       runner: ${{ vars.RUNNER || 'ubuntu-26.04-arm' }}
+
+  # The whole check of a deploy role, with no AWS: there is no role to sign
+  # in as, so the sign-in fails, which is what this run says it expects.
+  self-test:
+    name: Verify deploy role, without AWS
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/verify-deploy-role.yml
+    with:
+      runner: ${{ vars.RUNNER || 'ubuntu-26.04-arm' }}
+      application: booking
+      environment: self-test
+      region: us-east-2
+      expect-sign-in: refused

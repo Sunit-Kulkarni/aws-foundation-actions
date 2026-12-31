@@ -17,7 +17,10 @@ import (
 )
 
 // The account ID is built at run time so that this file passes the scan.
-var id = strings.Repeat("7", 12)
+var (
+	id         = strings.Repeat("7", 12)
+	deployRole = "arn:aws:iam::" + id + ":role/aws-foundation-app-booking-deploy"
+)
 
 // stub stands in for the account: its parameters, who the job is, and the
 // trials, which answer what a test sets and note what they were asked.
@@ -29,6 +32,10 @@ type stub struct {
 	// tried is each trial that ran, as "<application>: <trial> <arguments>".
 	tried  []string
 	caller string
+	// ran is what became of each task, by trial.
+	ran map[string]workload.Ran
+	// ranWith is the last task that was run.
+	ranWith workload.Task
 }
 
 func (s *stub) ByPath(_ context.Context, path string) (map[string]string, error) {
@@ -79,6 +86,16 @@ func (o of) TryFrontDoor(_ context.Context, vpc, listener string, priority int32
 	return o.try("front door", vpc, listener, strconv.Itoa(int(priority)))
 }
 
+func (o of) RunOnce(_ context.Context, task workload.Task) (workload.Ran, error) {
+	// The task is told apart by the secret it is handed.
+	trial := "task with " + task.Secrets["PASSWORD"]
+	o.ranWith = task
+	outcome, err := o.try(trial, task.ExecutionRole, task.Image, task.Architecture, strings.Join(task.Subnets, "+"), strings.Join(task.SecurityGroups, "+"))
+	ran := o.ran[trial]
+	ran.Outcome = outcome
+	return ran, err
+}
+
 // published is what the foundation publishes in an account with a front
 // door, for the application booking.
 func published() map[string]string {
@@ -94,6 +111,13 @@ func published() map[string]string {
 	for _, tier := range []string{"load-balancer", "app", "database"} {
 		values["/foundation/network/subnets/"+tier] = "subnet-1,subnet-2"
 		values["/foundation/network/security-groups/"+tier] = "sg-" + tier
+	}
+	for name, value := range map[string]string{
+		"database": "appointments", "login": "appointments", "secret/arn": "arn:secret:service",
+		"migrate-login": "appointments_migrate", "migrate-secret/arn": "arn:secret:migrate",
+		"read-login": "appointments_read", "read-secret/arn": "arn:secret:read",
+	} {
+		values["/foundation/database/applications/appointments/"+name] = value
 	}
 	for _, role := range contract.Roles() {
 		values["/foundation/applications/booking/roles/"+role+"/arn"] = "arn:role/" + role

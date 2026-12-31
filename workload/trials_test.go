@@ -22,7 +22,7 @@ type trial struct {
 // migration is a task to run once.
 var migration = Task{
 	ExecutionRole: "arn:role/execution", TaskRole: "arn:role/task", Image: "registry/booking/migrate@sha256:abc", Architecture: "ARM64",
-	Command: []string{"migrate", "up"}, Secrets: map[string]string{"PGPASSWORD": "arn:secret:password::", "DATABASE": "arn:secret:database"},
+	EntryPoint: []string{"/migrate"}, Command: []string{"up"}, Secrets: map[string]string{"PGPASSWORD": "arn:secret:password::", "DATABASE": "arn:secret:database"},
 	Region: "us-east-2", Subnets: []string{"subnet-1", "subnet-2"}, SecurityGroups: []string{"sg-app", "sg-own"}, Lines: 5,
 }
 

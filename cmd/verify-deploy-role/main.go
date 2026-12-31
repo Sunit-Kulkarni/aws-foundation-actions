@@ -7,15 +7,19 @@
 //	verify-deploy-role sign-in    # was the sign-in allowed or refused as expected, and is the job the role?
 //	verify-deploy-role own        # try each of the application's own things: each must be allowed
 //	verify-deploy-role refusals   # try the same under another application's name: each must be refused
+//	verify-deploy-role tasks      # run two tasks: one that must be handed its password, one that must not start
 //
 // It reads its inputs from the environment:
 //
 //	APPLICATION      the application's name
-//	DEPLOY_ROLE      the ARN of its deploy role
+//	DEPLOY_ROLE      the ARN of its deploy role; every step checks the job is that role
 //	ROLE_SESSION     the session name given to the sign-in action, if any
 //	EXPECT_SIGN_IN   allowed (the default) or refused
 //	SIGN_IN_OUTCOME  the outcome of the sign-in step: success or failure
 //	RULE_PRIORITY    a priority no rule of the shared listener has; 49000 if unset
+//	DATABASE         for tasks: the database whose logins the tasks are handed
+//	IMAGE            for tasks: an image with a shell, named by its digest
+//	ARCHITECTURE     for tasks: the image's, ARM64 or X86_64; X86_64 if unset
 //
 // Every trial removes what it made. The trials of one application in one
 // account must not run twice at once, nor beside its first deployment: the
@@ -52,8 +56,10 @@ func run(ctx context.Context, args []string, runner *gha.Runner, connect func(co
 		return check(ctx, runner, connect, false)
 	case "refusals":
 		return check(ctx, runner, connect, true)
+	case "tasks":
+		return tasks(ctx, runner, connect)
 	}
 	return usage()
 }
 
-func usage() error { return fmt.Errorf("usage: verify-deploy-role sign-in|own|refusals") }
+func usage() error { return fmt.Errorf("usage: verify-deploy-role sign-in|own|refusals|tasks") }
