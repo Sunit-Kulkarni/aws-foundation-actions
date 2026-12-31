@@ -4,9 +4,9 @@ Shared GitHub actions and Go packages for the pipelines of applications that dep
 
 An application's workflow calls an action from here, pinned by commit, and each of its steps is one line. The logic is in Go, with tests, and not in shell inside a workflow.
 
-**Status:** being set up. There is one reusable workflow, [`go-checks`](#go-checks), and no action, no package and no release yet. The repository is private, and nothing outside it calls it.
+**Status:** being set up. There is one reusable workflow, [`go-checks`](#go-checks), and one package, [`gha`](#gha). There is no action and no release yet. The repository is private, and nothing outside it calls it.
 
-## What it will hold
+## What it holds, and will
 
 | Path | Holds |
 | --- | --- |
@@ -18,7 +18,7 @@ An application's workflow calls an action from here, pinned by commit, and each 
 | `actions/<name>/` | Composite actions, each a few lines that build a command and call it |
 | `.github/workflows/<name>.yml` | Reusable workflows, and this repository's own CI |
 
-Each is added by its own pull request. A path that doesn't exist yet isn't built yet.
+Each is added by its own pull request. A path that doesn't exist yet isn't built yet: so far there are `gha/` and the workflows.
 
 ## Using it
 
@@ -64,6 +64,28 @@ jobs:
 | `golangci-lint-version`, `govulncheck-version` | `v2.16.0`, `v1.11.0` | |
 
 The scan is the caller's own command for now: this repository's isn't offered to callers yet.
+
+## gha
+
+How a command talks to the runner it runs on. Every value is written in the form that can't add an output or start a workflow command of its own, because a command passes on text it didn't choose, such as an error from AWS.
+
+| Call | Does |
+| --- | --- |
+| `SetOutput`, `SetEnv` | Sets a step's output, or a variable for the steps that follow |
+| `Summary` | Adds Markdown to the job's summary, with AWS account IDs hidden |
+| `NewTable`, `Row`, `Markdown` | A table for the summary, a row at a time: what was tried, what was expected, what happened |
+| `Mask` | Hides a value wherever the log would show it |
+| `Exit` | Reports an error as an annotation, and returns the code to exit with |
+| `Redact` | Hides AWS account IDs in a text |
+
+Run outside GitHub, the same calls print to the terminal, with account IDs hidden, so a command can be tried by hand. What is written to GitHub's own files is left whole: a later step reads it.
+
+```go
+func main() {
+	runner := gha.New()
+	os.Exit(runner.Exit(run(runner)))
+}
+```
 
 ## What it never holds
 
