@@ -1,0 +1,81 @@
+# verify-deploy-role
+
+Checks the role an application's pipeline deploys with: that the job is let in or kept out as expected, that the role is allowed the application's own things, and that it is refused another application's.
+
+**Status:** not yet run against AWS. On a runner it has run only without a role, which reaches nothing in AWS.
+
+## Calling it
+
+[`examples/verify-deploy-role.yml`](../examples/verify-deploy-role.yml) is a whole caller.
+
+```yaml
+jobs:
+  verify:
+    permissions:
+      contents: read
+      id-token: write
+    uses: <owner>/aws-foundation-actions/.github/workflows/verify-deploy-role.yml@<sha> # vX.Y.Z
+    with:
+      application: <name>
+      environment: staging
+      region: us-east-2
+    secrets:
+      deploy-role: ${{ secrets.DEPLOY_ROLE }}
+```
+
+| Input | Default | Meaning |
+| --- | --- | --- |
+| `application` | Required | The application's name, as the foundation lists it |
+| `environment` | Required | What the account is for, such as `staging`. It names the concurrency group |
+| `region` | Required | The Region the application deploys to |
+| `runner` | `ubuntu-26.04-arm` | The runner's label |
+| `expect-sign-in` | `allowed` | `refused` for a run from a branch the role's trust doesn't name |
+| `rule-priority` | `49000` | A priority that no rule of the shared listener has |
+| `image` | Empty | An image with a shell, named by digest. Empty skips the tasks; otherwise `database` is required |
+| `database` | Empty | Required when `image` is set: the database whose logins the two tasks are handed |
+| `architecture` | `X86_64` when empty | The image's architecture: `ARM64` or `X86_64` |
+
+| Secret | Meaning |
+| --- | --- |
+| `deploy-role` | The ARN of the application's deploy role. It holds the account's ID |
+
+## What it checks
+
+Each step is a subcommand of `cmd/verify-deploy-role`. The job's summary gets a table of what was tried, what was expected and what AWS answered, with account IDs hidden. The run fails if a row differs.
+
+| Step | Passes when |
+| --- | --- |
+| `sign-in` | The sign-in ended as expected, and a job that was let in is the role it asked for |
+| `own` | AWS allows each of the application's own things: its cluster, a log group, a secret, a tagged security group, a task definition, a target group with a rule |
+| `refusals` | AWS refuses the same things under another application's name, before anything is made |
+| `tasks` | A task handed the service login's password runs and prints the password's length. A task handed the migration login's password never starts, because the secret can't be read |
+
+One row only reports: whether the role can make a tagged Cloud Map namespace. The foundation leaves out a permission that might be needed, and only AWS says whether it is.
+
+Every trial removes what it made. A trial that fails, as opposed to being refused, fails the run whatever was expected.
+
+## What a caller must know
+
+- **The deployment must hold the same concurrency group,** `foundation-<application>-<environment>`. The check makes and deletes the application's ECS cluster, and must not run beside a deployment or beside itself.
+- **Run it before the application's first deployment.** If the cluster exists, the check stops without touching it.
+- **An expected refusal of the sign-in isn't confirmed here.** The sign-in action fails the same way for a refusal as for a workflow without `id-token: write`. Read that step's log.
+- **With no role given, nothing reaches AWS.** The sign-in is skipped and so is every step after it.
+- **It works from another repository only once this repository is public.** See [how a reusable workflow finds its own code](architecture.md#how-a-reusable-workflow-finds-its-own-code).
+
+## The command by itself
+
+After signing in with `aws-actions/configure-aws-credentials`, run one step at a time: `sign-in`, `own`, `refusals` or `tasks`.
+
+```bash
+go run ./cmd/verify-deploy-role own
+```
+
+| Variable | For | Meaning |
+| --- | --- | --- |
+| `DEPLOY_ROLE` | Every step | The role's ARN. Each step checks the job is this role |
+| `ROLE_SESSION` | Every step | The session name given to the sign-in action |
+| `APPLICATION` | `own`, `refusals`, `tasks` | The application's name |
+| `EXPECT_SIGN_IN`, `SIGN_IN_OUTCOME` | `sign-in` | What was expected, and how the sign-in step ended |
+| `RULE_PRIORITY` | `own`, `refusals` | A free priority on the shared listener |
+| `DATABASE`, `IMAGE` | `tasks` | The database, and an image named by digest. Both are required |
+| `ARCHITECTURE` | `tasks` | `ARM64` or `X86_64`. `X86_64` when empty |

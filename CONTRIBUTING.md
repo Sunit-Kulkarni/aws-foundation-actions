@@ -40,4 +40,6 @@ Dependabot checks Go modules and GitHub Actions weekly. Security fixes share one
 
 - Update the docs in the same pull request as the code.
 - Lead with what the reader needs, and keep it short. Prefer a table or a command to a paragraph.
-- Describe what exists, and mark anything planned.
+- Say each thing once and link to it elsewhere. A package's detail is in its doc comments, not in `docs/`.
+- The README is a landing page: what is here, a quickstart, the layout, and a list of links. A topic gets a page in `docs/`.
+- Describe what exists, and mark anything planned. Don't add placeholder pages.
