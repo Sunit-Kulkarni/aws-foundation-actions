@@ -76,4 +76,4 @@ Trials of what an application's role may do. Each makes one of the application's
 - **Trials mark their things' names at random,** so they don't collide. The cluster can't be marked: `TryCluster` and `RunOnce` must not run twice at once for one application and account, nor beside its first deployment.
 - **`RunOnce` also says what became of the task:** whether it started, its exit code, why it stopped, and what it printed.
 
-Tests use fakes. Against AWS, the cluster, a log group, a secret, a task definition and a target group with its rule have been made and removed; a security group and a task run once have not.
+Tests use fakes. Against AWS, the cluster, a log group, a secret, a security group, a task definition and a target group with its rule have been made and removed; a task run once has not.
