@@ -1,17 +1,17 @@
 # Pinning a version
 
-A caller names what it uses from here **by the full commit SHA of a release, with the release's tag as a comment:** The examples show `v0.1.0`.
+A caller names what it uses from here **by the full commit SHA of a release, with the release's tag as a comment:** The examples show `v0.1.1`.
 
 ```yaml
 jobs:
   checks:
-    uses: <owner>/aws-foundation-actions/.github/workflows/go-checks.yml@3af41a4493bdb32360d329abe35d22fe2dde2527 # v0.1.0
+    uses: <owner>/aws-foundation-actions/.github/workflows/go-checks.yml@61a17ab904bf3e22e2ddebb0718ff10e5ded024d # v0.1.1
 ```
 
 The same goes for an action:
 
 ```yaml
-- uses: <owner>/aws-foundation-actions/actions/verify-deploy-role@3af41a4493bdb32360d329abe35d22fe2dde2527 # v0.1.0
+- uses: <owner>/aws-foundation-actions/actions/verify-deploy-role@61a17ab904bf3e22e2ddebb0718ff10e5ded024d # v0.1.1
 ```
 
 ## Why a SHA and not a tag
