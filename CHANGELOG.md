@@ -4,6 +4,28 @@ What changed in each release, newest first. A release's notes on GitHub are its 
 
 [docs/versions.md](docs/versions.md) says what a version promises. Before `v1.0.0`, a release whose second number rises may break a caller, and its entry says how under **Breaking**.
 
+## v0.2.0
+
+What a green run of `verify-deploy-role` shows is now what it says.
+
+### Breaking
+
+- **`expect-sign-in: refused` with no role now fails.** It used to pass, though no sign-in was tried and the run showed nothing. A run that means to be refused passes the role. A run with no role passes the new value `none`.
+
+### Changed
+
+- **Where a refusal is expected, each creation is tried by itself.** A trial of several steps stops at the first that AWS refuses. So, under another application's name, a refused look for a cluster hid whether the cluster may be made, and a refused target group hid whether a rule may be put on the shared listener. A role allowed either passed. The cluster is now made without a look, and a rule is tried without a target group.
+- The run's summary says, of a sign-in that failed as expected, to read that step's log.
+
+### Added
+
+- `workload.TryClusterUnseen` and `workload.TryRule`.
+- `docs/verify-deploy-role.md`: what a green run doesn't show.
+
+### Not yet run against AWS
+
+As before. One thing in this release rests on how AWS answers and isn't confirmed: that Amazon ECS returns a new cluster's tags when it makes one. If it doesn't, the trial leaves the cluster and says so. That Elastic Load Balancing decides whether a caller may make a rule before it looks for the rule's target group was seen against AWS on 1 January 2027, with a role that may not make one.
+
 ## v0.1.1
 
 The first release of this repository since it became public. **Pin this one: `v0.1.0` can't be pinned here.**

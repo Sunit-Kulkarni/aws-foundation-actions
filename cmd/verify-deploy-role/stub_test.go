@@ -86,6 +86,13 @@ func (o of) TryFrontDoor(_ context.Context, vpc, listener string, priority int32
 	return o.try("front door", vpc, listener, strconv.Itoa(int(priority)))
 }
 
+func (o of) TryClusterUnseen(context.Context) (workload.Outcome, error) {
+	return o.try("cluster unseen")
+}
+func (o of) TryRule(_ context.Context, listener string, priority int32) (workload.Outcome, error) {
+	return o.try("rule", listener, strconv.Itoa(int(priority)))
+}
+
 func (o of) RunOnce(_ context.Context, task workload.Task) (workload.Ran, error) {
 	// The task is told apart by the secret it is handed.
 	trial := "task with " + task.Secrets["PASSWORD"]

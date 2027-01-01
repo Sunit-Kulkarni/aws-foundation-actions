@@ -18,7 +18,9 @@
 #         deploy-role: ${{ secrets.DEPLOY_ROLE }}
 #
 # The role's trust names the caller's repository, branch and workflow. A run
-# from a branch the trust doesn't name passes expect-sign-in: refused.
+# from a branch the trust doesn't name passes expect-sign-in: refused, and
+# must still pass the role: without one no sign-in is tried, and the run
+# shows nothing.
 #
 # It holds the concurrency group foundation-<application>-<environment>.
 # The application's deployment must hold the same group: this check makes
@@ -45,7 +47,7 @@ on:
         type: string
         required: true
       expect-sign-in:
-        description: Whether the sign-in is expected to be allowed or refused
+        description: What the sign-in is expected to be. allowed, refused, or none for a run with no role.
         type: string
         default: allowed
       rule-priority:

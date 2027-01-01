@@ -14,7 +14,7 @@ inputs:
     description: The session name given to the sign-in action
     default: ""
   expect-sign-in:
-    description: Whether the sign-in is expected to be allowed or refused
+    description: What the sign-in is expected to be. allowed, refused, or none for a run with no role.
     default: allowed
   sign-in-outcome:
     description: The outcome of the sign-in step, for sign-in

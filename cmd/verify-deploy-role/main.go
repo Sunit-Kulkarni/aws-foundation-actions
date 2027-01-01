@@ -14,7 +14,7 @@
 //	APPLICATION      the application's name
 //	DEPLOY_ROLE      the ARN of its deploy role; every step checks the job is that role
 //	ROLE_SESSION     the session name given to the sign-in action, if any
-//	EXPECT_SIGN_IN   allowed (the default) or refused
+//	EXPECT_SIGN_IN   allowed (the default), refused, or none for a run with no role
 //	SIGN_IN_OUTCOME  the outcome of the sign-in step: success or failure
 //	RULE_PRIORITY    a priority no rule of the shared listener has; 49000 if unset
 //	DATABASE         for tasks: the database whose logins the tasks are handed

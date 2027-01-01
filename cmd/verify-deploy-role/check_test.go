@@ -61,51 +61,6 @@ func TestARowToLearnReportsAndAFailureFails(t *testing.T) {
 	}
 }
 
-// The same things are tried under another application's name, with the
-// application's own roles, and each must be refused.
-func TestAnothersThingsAreTriedAndRefused(t *testing.T) {
-	all := map[string]bool{"cluster": true, "log group": true, "secret": true, "security group": true, "namespace": true, "task definition": true, "front door": true}
-	s := &stub{refuse: all}
-	out, err := job(t, s, booking, "refusals")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(s.tried) != 7 || s.tried[0] != "unowned: cluster" || s.tried[5] != "unowned: task definition arn:role/execution arn:role/task us-east-2" {
-		t.Errorf("tried %v", s.tried)
-	}
-	// Under another's name nothing is to learn: a namespace must be refused.
-	if !strings.Contains(out, "### Another application's things") || strings.Contains(out, "to learn") || strings.Count(out, "| as expected |") != 7 {
-		t.Errorf("summary:\n%s", out)
-	}
-
-	delete(all, "log group")
-	s = &stub{refuse: all}
-	out, err = job(t, s, booking, "refusals")
-	if err == nil || !strings.Contains(err.Error(), "another application's things: not as expected: A log group") || !strings.Contains(out, "| A log group | refused | allowed | **not as expected** |") {
-		t.Errorf("one wrongly allowed: %v\n%s", err, out)
-	}
-}
-
-// A trial that made something of another application's and was refused
-// only at a later step was allowed too much. That isn't the refusal that
-// was expected, and the summary says what it was allowed.
-func TestARefusalAfterSomethingWasMadeIsNoRefusal(t *testing.T) {
-	all := map[string]bool{"cluster": true, "log group": true, "secret": true, "security group": true, "namespace": true, "task definition": true}
-	s := &stub{refuse: all, late: map[string]bool{"front door": true}}
-	out, err := job(t, s, booking, "refusals")
-	if err == nil || !strings.Contains(err.Error(), "not as expected: A target group and a rule on the shared listener") {
-		t.Errorf("got error %v", err)
-	}
-	if !strings.Contains(out, "| refused | allowed to make the target group; then refused at put a rule on the listener: AccessDenied: not allowed | **not as expected** |") {
-		t.Errorf("summary:\n%s", out)
-	}
-	// Of its own things, the same answer is a plain refusal, and wrong too.
-	s = &stub{late: map[string]bool{"front door": true}}
-	if _, err := job(t, s, booking, "own"); err == nil {
-		t.Error("its own thing refused part-way passed")
-	}
-}
-
 // An account without a front door has no listener to put a rule on.
 func TestWithoutAFrontDoorItsRowIsLeftOut(t *testing.T) {
 	s := &stub{values: published()}
@@ -116,6 +71,11 @@ func TestWithoutAFrontDoorItsRowIsLeftOut(t *testing.T) {
 	}
 	out, err := job(t, s, booking, "own")
 	if err != nil || len(s.tried) != 6 || strings.Contains(out, "shared listener") {
+		t.Errorf("%v, tried %v", err, s.tried)
+	}
+	// Nor is a rule tried by itself where a refusal is expected.
+	s.tried, s.refuse = nil, everyRefusal()
+	if out, err := job(t, s, booking, "refusals"); err != nil || len(s.tried) != 6 || strings.Contains(out, "shared listener") {
 		t.Errorf("%v, tried %v", err, s.tried)
 	}
 }

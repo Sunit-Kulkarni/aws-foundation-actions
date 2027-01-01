@@ -29,7 +29,7 @@ jobs:
 | `environment` | Required | What the account is for, such as `staging`. It names the concurrency group |
 | `region` | Required | The Region the application deploys to |
 | `runner` | `ubuntu-26.04-arm` | The runner's label |
-| `expect-sign-in` | `allowed` | `refused` for a run from a branch the role's trust doesn't name |
+| `expect-sign-in` | `allowed` | `refused` for a run from a branch the role's trust doesn't name. `none` for a run with no role, which tries no sign-in and shows nothing about AWS |
 | `rule-priority` | `49000` | A priority that no rule of the shared listener has |
 | `image` | Empty | An image with a shell, named by digest. Empty skips the tasks; otherwise `database` is required |
 | `database` | Empty | Required when `image` is set: the database whose logins the two tasks are handed |
@@ -47,19 +47,22 @@ Each step is a subcommand of `cmd/verify-deploy-role`. The job's summary gets a 
 | --- | --- |
 | `sign-in` | The sign-in ended as expected, and a job that was let in is the role it asked for |
 | `own` | AWS allows each of the application's own things: its cluster, a log group, a secret, a tagged security group, a task definition, a target group with a rule |
-| `refusals` | AWS refuses the same things under another application's name, before anything is made |
+| `refusals` | AWS refuses the same things under another application's name, before anything is made. Each creation is tried by itself: the cluster without a look first, and a rule on the shared listener without a target group |
 | `tasks` | A task handed the service login's password runs and prints the password's length. A task handed the migration login's password never starts, because the secret can't be read |
-
-One row only reports: whether the role can make a tagged Cloud Map namespace. The foundation leaves out a permission that might be needed, and only AWS says whether it is.
 
 Every trial removes what it made. A trial that fails, as opposed to being refused, fails the run whatever was expected.
 
+## What a green run doesn't show
+
+- **That the role can make a Cloud Map namespace.** That row only reports what AWS answered and never fails the run: the foundation leaves out a permission that might be needed, and only AWS says whether it is. Read the row.
+- **That AWS refused the sign-in,** for a run that expects a refusal. The sign-in action fails the same way for a refusal as for a workflow without `id-token: write`. Read that step's log before taking the run as proof that a branch is kept out.
+- **Anything, for `expect-sign-in: none`.** With no role, no sign-in is tried and nothing reaches AWS.
+
 ## What a caller must know
 
+- **A run that expects a refusal still needs the role.** `expect-sign-in: refused` with no role fails: no sign-in was tried, so nothing shows that AWS would refuse it.
 - **The deployment must hold the same concurrency group,** `foundation-<application>-<environment>`. The check makes and deletes the application's ECS cluster, and must not run beside a deployment or beside itself.
 - **Run it before the application's first deployment.** If the cluster exists, the check stops without touching it.
-- **An expected refusal of the sign-in isn't confirmed here.** The sign-in action fails the same way for a refusal as for a workflow without `id-token: write`. Read that step's log.
-- **With no role given, nothing reaches AWS.** The sign-in is skipped and so is every step after it.
 - **It checks out this repository** to run its own code. See [how a reusable workflow finds its own code](architecture.md#how-a-reusable-workflow-finds-its-own-code).
 
 ## The command by itself
@@ -75,7 +78,7 @@ go run ./cmd/verify-deploy-role own
 | `DEPLOY_ROLE` | Every step | The role's ARN. Each step checks the job is this role |
 | `ROLE_SESSION` | Every step | The session name given to the sign-in action |
 | `APPLICATION` | `own`, `refusals`, `tasks` | The application's name |
-| `EXPECT_SIGN_IN`, `SIGN_IN_OUTCOME` | `sign-in` | What was expected, and how the sign-in step ended |
+| `EXPECT_SIGN_IN`, `SIGN_IN_OUTCOME` | `sign-in` | What was expected (`allowed`, `refused` or `none`), and how the sign-in step ended |
 | `RULE_PRIORITY` | `own`, `refusals` | A free priority on the shared listener |
 | `DATABASE`, `IMAGE` | `tasks` | The database, and an image named by digest. Both are required |
 | `ARCHITECTURE` | `tasks` | `ARM64` or `X86_64`. `X86_64` when empty |
