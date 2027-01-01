@@ -7,7 +7,7 @@ A reusable workflow: the checks a Go repository runs on a pull request.
 ```yaml
 jobs:
   checks:
-    uses: <owner>/aws-foundation-actions/.github/workflows/go-checks.yml@3af41a4493bdb32360d329abe35d22fe2dde2527 # v0.1.0
+    uses: <owner>/aws-foundation-actions/.github/workflows/go-checks.yml@61a17ab904bf3e22e2ddebb0718ff10e5ded024d # v0.1.1
     with:
       runner: ubuntu-26.04-arm
 ```

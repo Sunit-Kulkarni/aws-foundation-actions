@@ -4,7 +4,7 @@ Shared GitHub workflows, an action and Go packages for the pipelines of applicat
 
 A caller's workflow is a few lines that name a workflow here by commit. The logic is in Go, with tests, and not in shell inside a workflow.
 
-**Status:** [`v0.1.0`](CHANGELOG.md) is released. `go-checks` is in daily use. `verify-deploy-role` has not run against AWS.
+**Status:** [`v0.1.1`](CHANGELOG.md) is released. `go-checks` is in daily use. `verify-deploy-role` has not run against AWS.
 
 ## What is here
 
@@ -23,7 +23,7 @@ It never holds an AWS account ID, an email address, or the name of an applicatio
 ```yaml
 jobs:
   checks:
-    uses: <owner>/aws-foundation-actions/.github/workflows/go-checks.yml@3af41a4493bdb32360d329abe35d22fe2dde2527 # v0.1.0
+    uses: <owner>/aws-foundation-actions/.github/workflows/go-checks.yml@61a17ab904bf3e22e2ddebb0718ff10e5ded024d # v0.1.1
     with:
       runner: ubuntu-26.04-arm
 ```
