@@ -68,6 +68,9 @@ type facts struct {
 	// without a front door.
 	listener string
 	priority int32
+	// namespace is the ARN of the application's own Cloud Map namespace,
+	// which the foundation made.
+	namespace string
 	// task names the application's own roles, whoever's name is tried.
 	task workload.Task
 }
@@ -82,7 +85,7 @@ func read(ctx context.Context, aws account, app contract.Application) (facts, er
 	if err != nil {
 		return facts{}, err
 	}
-	found := facts{vpc: network.VPC, task: workload.Task{
+	found := facts{vpc: network.VPC, namespace: given.Namespace, task: workload.Task{
 		ExecutionRole: given.Roles[contract.ExecutionRole], TaskRole: given.Roles[contract.TaskRole],
 		Image: image, Region: aws.region,
 	}}
@@ -95,22 +98,20 @@ func read(ctx context.Context, aws account, app contract.Application) (facts, er
 }
 
 // rows are the trials of one application's things, each expected to be
-// answered the same way.
+// answered the same way, but for the namespace.
 //
-// One is only to learn when it is the application's own: whether a
-// namespace can be made with its tag by a role that isn't given
-// servicediscovery:TagResource. The foundation leaves that permission out
-// on purpose, and only AWS says whether making a tagged namespace needs it.
+// The foundation makes an application's Cloud Map namespace, because a
+// role can't be let make one with a tag and be kept to its own. So the
+// application's role must be refused a namespace under its own name too,
+// and of its own things it only reads the one the foundation made.
 //
 // Where a refusal is expected, each creation is tried by itself. A trial
 // of several steps stops at the first that AWS refuses, so a refused look
 // for a cluster would hide whether the cluster may be made, and a refused
 // target group would hide whether a rule may be put on the shared listener.
 func rows(w trials, found facts, expected expect) []row {
-	cluster, namespace := row{"The ECS cluster", expected, w.TryCluster}, expected
-	if expected == allowed {
-		namespace = toLearn
-	} else {
+	cluster := row{"The ECS cluster", expected, w.TryCluster}
+	if expected == refused {
 		cluster = row{"The ECS cluster, made without a look", expected, w.TryClusterUnseen}
 	}
 	all := []row{
@@ -120,10 +121,15 @@ func rows(w trials, found facts, expected expect) []row {
 		{"A security group with its tag", expected, func(ctx context.Context) (workload.Outcome, error) {
 			return w.TrySecurityGroup(ctx, found.vpc)
 		}},
-		{"A Cloud Map namespace with its tag", namespace, w.TryNamespace},
+		{"A Cloud Map namespace with its tag, which only the foundation makes", refused, w.TryNamespace},
 		{"A task definition with the application's roles", expected, func(ctx context.Context) (workload.Outcome, error) {
 			return w.TryTaskDefinition(ctx, found.task)
 		}},
+	}
+	if expected == allowed {
+		all = append(all, row{"The Cloud Map namespace the foundation made, read", expected, func(ctx context.Context) (workload.Outcome, error) {
+			return w.ReadNamespace(ctx, found.namespace)
+		}})
 	}
 	if found.listener == "" {
 		return all

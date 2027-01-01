@@ -14,12 +14,9 @@ func report(title string, results []result) (markdown string, failed error) {
 	var wrong []string
 	for _, r := range results {
 		mark := "as expected"
-		switch {
-		case !r.passed():
+		if !r.passed() {
 			mark = "**not as expected**"
 			wrong = append(wrong, r.label)
-		case r.expect == toLearn:
-			mark = "learned"
 		}
 		table.Row(r.label, string(r.expect), r.answer(), mark)
 	}

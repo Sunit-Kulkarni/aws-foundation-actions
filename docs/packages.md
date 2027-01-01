@@ -24,7 +24,8 @@ role := app.Role(contract.ExecutionRole)   // aws-foundation-app-booking-executi
 | A task definition's family, a target group | `<name>-<part>` |
 | A log group | `/<name>/<part>` |
 | A secret, an image repository | `<name>/<part>` |
-| A security group, a listener rule, a Cloud Map namespace | Tagged `application` = `<name>` when made |
+| A security group, a listener rule | Tagged `application` = `<name>` when made |
+| Its Cloud Map namespace | Made by the foundation, which publishes its ARN. An application can't make one |
 | The foundation's roles | `aws-foundation-app-<name>-<role>` |
 
 A name is a lowercase letter, then lowercase letters, digits and single hyphens, 27 characters at most.
@@ -66,6 +67,7 @@ Trials of what an application's role may do. Each makes one of the application's
 | `TryCluster` | The ECS cluster |
 | `TryLogGroup`, `TrySecret` | A log group, a secret |
 | `TrySecurityGroup`, `TryNamespace` | A tagged security group, a tagged Cloud Map namespace |
+| `ReadNamespace` | Nothing: it reads the namespace the foundation made |
 | `TryFrontDoor` | A target group, and a tagged rule on the shared listener |
 | `TryTaskDefinition` | A task definition with the application's roles. Nothing runs |
 | `RunOnce` | A cluster, a log group and a task definition, and runs the task once on Fargate |

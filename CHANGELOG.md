@@ -4,6 +4,23 @@ What changed in each release, newest first. A release's notes on GitHub are its 
 
 [docs/versions.md](docs/versions.md) says what a version promises. Before `v1.0.0`, a release whose second number rises may break a caller, and its entry says how under **Breaking**.
 
+## v0.3.0
+
+The foundation now makes each application's Cloud Map namespace, and the check follows it.
+
+### Breaking
+
+- **The foundation must publish `namespace/arn`** under an application's parameters. `contract`'s `Application.Read` returns it as `Given.Namespace` and fails without it, so `verify-deploy-role` stops before trying anything against a foundation that doesn't publish one.
+- **Making a namespace under the application's own name must now be refused.** That row used to report AWS's answer without failing the run. A role that can make one was given `servicediscovery:TagResource`, which AWS can't keep to the role's own namespaces.
+
+### Added
+
+- **`own` reads the namespace the foundation made,** by the ARN it publishes, and fails if the role can't. `workload.ReadNamespace` is the trial.
+
+### Why
+
+Two runs against AWS showed a deploy role without `servicediscovery:TagResource` is refused a tagged namespace. AWS lists that action as needed to make one with a tag, and it can't be limited to a new namespace.
+
 ## v0.2.1
 
 From the first run of `verify-deploy-role` against AWS.
