@@ -22,7 +22,7 @@ func (w Workload) TrySecret(ctx context.Context) (Outcome, error) {
 	return try(ctx, "secret "+name,
 		step{what: "make it", do: func(ctx context.Context) error {
 			_, err := w.Secrets.CreateSecret(ctx, &secretsmanager.CreateSecretInput{
-				Name: &name, Description: aws.String("A trial of what the application's role may do. Safe to delete."),
+				Name: &name, Description: aws.String(description),
 			})
 			return err
 		}, undo: func(ctx context.Context) error {

@@ -2,7 +2,7 @@
 
 Checks the role an application's pipeline deploys with: that the job is let in or kept out as expected, that the role is allowed the application's own things, and that it is refused another application's.
 
-**Status:** not yet run against AWS. On a runner it has run only without a role, which reaches nothing in AWS.
+**Status:** run against AWS once, from an application's repository, with `v0.2.0`. Not yet shown there: a security group, the tasks, and a sign-in that is refused.
 
 ## Calling it
 
@@ -41,7 +41,7 @@ jobs:
 
 ## What it checks
 
-Each step is a subcommand of `cmd/verify-deploy-role`. The job's summary gets a table of what was tried, what was expected and what AWS answered, with account IDs hidden. The run fails if a row differs.
+Each step is a subcommand of `cmd/verify-deploy-role`. The job's summary gets a table of what was tried, what was expected and what AWS answered, with account IDs hidden, and the job's log gets the same table. A refusal's row names the action and the resource it was refused on. The run fails if a row differs.
 
 | Step | Passes when |
 | --- | --- |

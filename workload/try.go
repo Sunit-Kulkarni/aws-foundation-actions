@@ -7,6 +7,12 @@ import (
 	"time"
 )
 
+// description is what a trial says of a thing that takes a description. It
+// keeps to the characters Amazon EC2 allows in a security group's, the
+// narrowest rule of the services here: letters, digits, spaces and
+// ._-:/()#,@[]+=&;{}!$*, so no apostrophe and no quotation mark.
+const description = "A trial of what a deploy role may do. Safe to delete."
+
 // Outcome is AWS's answer to one trial.
 type Outcome struct {
 	// Thing is what was tried, such as "log group /booking/try".

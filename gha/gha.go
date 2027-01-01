@@ -102,9 +102,40 @@ func (r *Runner) appendTo(variable, text string) error {
 }
 
 // Summary adds Markdown to the job's summary, with AWS account IDs hidden.
+//
+// On GitHub it also writes the same text to the job's log. A summary is
+// shown only on the run's page, to someone signed in, and GitHub's API
+// doesn't give it: the log is how a script, or a reader of the log, sees
+// what a run found.
+//
+// A summary can hold text the command didn't choose, such as what AWS
+// said, and the runner reads workflow commands out of a step's lines. So
+// the runner is told to stop reading commands while the summary is
+// printed, and to start again after, with a word made for the occasion
+// that the text can't hold.
 func (r *Runner) Summary(markdown string) error {
 	if !strings.HasSuffix(markdown, "\n") {
 		markdown += "\n"
 	}
-	return r.appendTo("GITHUB_STEP_SUMMARY", Redact(markdown))
+	text := Redact(markdown)
+	if r.Getenv("GITHUB_STEP_SUMMARY") != "" {
+		if err := r.log(text); err != nil {
+			return err
+		}
+	}
+	return r.appendTo("GITHUB_STEP_SUMMARY", text)
+}
+
+// log prints text to the job's log with the runner's reading of workflow
+// commands stopped for as long as it takes.
+func (r *Runner) log(text string) error {
+	resume, err := r.delimiter()
+	if err != nil {
+		return err
+	}
+	if strings.Contains(text, resume) {
+		return errors.New("the summary holds the word that ends it in the log")
+	}
+	_, err = fmt.Fprintf(r.Out, "::stop-commands::%s\n%s::%s::\n", resume, text, resume)
+	return err
 }

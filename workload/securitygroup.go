@@ -25,7 +25,7 @@ func (w Workload) TrySecurityGroup(ctx context.Context, vpc string) (Outcome, er
 		step{what: "make it", do: func(ctx context.Context) error {
 			made, err := w.EC2.CreateSecurityGroup(ctx, &ec2.CreateSecurityGroupInput{
 				GroupName: &name, VpcId: &vpc,
-				Description: aws.String("A trial of what the application's role may do. Safe to delete."),
+				Description: aws.String(description),
 				TagSpecifications: []ec2types.TagSpecification{{
 					ResourceType: ec2types.ResourceTypeSecurityGroup,
 					Tags: []ec2types.Tag{

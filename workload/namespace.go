@@ -32,7 +32,7 @@ func (w Workload) TryNamespace(ctx context.Context) (Outcome, error) {
 	return try(ctx, "namespace "+name,
 		step{what: "make it", do: func(ctx context.Context) error {
 			started, err := w.CloudMap.CreateHttpNamespace(ctx, &servicediscovery.CreateHttpNamespaceInput{
-				Name: &name, Description: aws.String("A trial of what the application's role may do. Safe to delete."),
+				Name: &name, Description: aws.String(description),
 				Tags: []sdtypes.Tag{{Key: aws.String(contract.ApplicationTag), Value: aws.String(w.App.Name())}},
 			})
 			if err != nil {
