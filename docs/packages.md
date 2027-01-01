@@ -67,6 +67,7 @@ Trials of what an application's role may do. Each makes one of the application's
 | `TryCluster` | The ECS cluster |
 | `TryLogGroup`, `TrySecret` | A log group, a secret |
 | `TrySecurityGroup`, `TryNamespace` | A tagged security group, a tagged Cloud Map namespace |
+| `TryNamespaceUntagged` | A Cloud Map namespace with no tag |
 | `ReadNamespace` | Nothing: it reads the namespace the foundation made |
 | `TryFrontDoor` | A target group, and a tagged rule on the shared listener |
 | `TryTaskDefinition` | A task definition with the application's roles. Nothing runs |

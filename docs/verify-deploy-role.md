@@ -46,7 +46,7 @@ Each step is a subcommand of `cmd/verify-deploy-role`. The job's summary gets a 
 | Step | Passes when |
 | --- | --- |
 | `sign-in` | The sign-in ended as expected, and a job that was let in is the role it asked for |
-| `own` | AWS allows each of the application's own things: its cluster, a log group, a secret, a tagged security group, a task definition, a target group with a rule. It reads the Cloud Map namespace the foundation made for it, and is refused one of its own making |
+| `own` | AWS allows each of the application's own things: its cluster, a log group, a secret, a tagged security group, a task definition, a target group with a rule. It reads the Cloud Map namespace the foundation made for it, and is refused one of its own making, with its tag or without |
 | `refusals` | AWS refuses the same things under another application's name, before anything is made. Each creation is tried by itself: the cluster without a look first, and a rule on the shared listener without a target group |
 | `tasks` | A task handed the service login's password runs and prints the password's length. A task handed the migration login's password never starts, because the secret can't be read |
 

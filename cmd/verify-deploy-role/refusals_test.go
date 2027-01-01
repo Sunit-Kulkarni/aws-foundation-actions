@@ -74,7 +74,7 @@ func TestARefusalAfterSomethingWasMadeIsNoRefusal(t *testing.T) {
 		t.Errorf("summary:\n%s", out)
 	}
 	// Of its own things, the same answer is a plain refusal, and wrong too.
-	s = &stub{refuse: map[string]bool{"namespace": true}, late: map[string]bool{"front door": true}}
+	s = &stub{refuse: own(), late: map[string]bool{"front door": true}}
 	if _, err := job(t, s, booking, "own"); err == nil {
 		t.Error("its own thing refused part-way passed")
 	}

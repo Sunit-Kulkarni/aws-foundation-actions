@@ -103,7 +103,9 @@ func read(ctx context.Context, aws account, app contract.Application) (facts, er
 // The foundation makes an application's Cloud Map namespace, because a
 // role can't be let make one with a tag and be kept to its own. So the
 // application's role must be refused a namespace under its own name too,
-// and of its own things it only reads the one the foundation made.
+// and of its own things it only reads the one the foundation made. It
+// must be refused one without a tag as well: a refusal of a tagged one may
+// be a refusal of the tagging alone.
 //
 // Where a refusal is expected, each creation is tried by itself. A trial
 // of several steps stops at the first that AWS refuses, so a refused look
@@ -127,6 +129,7 @@ func rows(w trials, found facts, expected expect) []row {
 		}},
 	}
 	if expected == allowed {
+		all = append(all, row{"A Cloud Map namespace without a tag", refused, w.TryNamespaceUntagged})
 		all = append(all, row{"The Cloud Map namespace the foundation made, read", expected, func(ctx context.Context) (workload.Outcome, error) {
 			return w.ReadNamespace(ctx, found.namespace)
 		}})

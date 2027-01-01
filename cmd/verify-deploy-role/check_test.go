@@ -10,7 +10,7 @@ var booking = map[string]string{"APPLICATION": "booking", "DEPLOY_ROLE": deployR
 
 // own is what a deploy role is refused of its own: a namespace, which only
 // the foundation makes.
-func own() map[string]bool { return map[string]bool{"namespace": true} }
+func own() map[string]bool { return map[string]bool{"namespace": true, "untagged namespace": true} }
 
 // Every one of the application's own things is tried, with what the
 // foundation publishes, and a run in which AWS allows each passes. Making
@@ -24,7 +24,7 @@ func TestItsOwnThingsAreTriedAndAllowed(t *testing.T) {
 	}
 	want := []string{
 		"booking: cluster", "booking: log group", "booking: secret", "booking: security group vpc-1", "booking: namespace",
-		"booking: task definition arn:role/execution arn:role/task us-east-2", "booking: read namespace arn:namespace/ns-1",
+		"booking: task definition arn:role/execution arn:role/task us-east-2", "booking: untagged namespace", "booking: read namespace arn:namespace/ns-1",
 		"booking: front door vpc-1 arn:listener 49000",
 	}
 	if !slices.Equal(s.tried, want) {
@@ -42,13 +42,15 @@ func TestItsOwnThingsAreTriedAndAllowed(t *testing.T) {
 // One of its own things refused fails the run and is named, the others are
 // still tried, and the summary hides the account ID in AWS's reason.
 func TestOneOfItsOwnThingsRefusedFailsTheRun(t *testing.T) {
-	s := &stub{refuse: map[string]bool{"secret": true, "namespace": true}}
+	refuse := own()
+	refuse["secret"] = true
+	s := &stub{refuse: refuse}
 	out, err := job(t, s, booking, "own")
 	if err == nil || !strings.Contains(err.Error(), "its own things: not as expected: A secret") || strings.Contains(err.Error(), "cluster") {
 		t.Errorf("got error %v", err)
 	}
-	if len(s.tried) != 8 {
-		t.Errorf("tried %d, want all 8", len(s.tried))
+	if len(s.tried) != 9 {
+		t.Errorf("tried %d, want all 9", len(s.tried))
 	}
 	if !strings.Contains(out, "| A secret | allowed | refused at make it: AccessDenied: not allowed on arn:aws:x:us-east-2:[account ID]:thing | **not as expected** |") || strings.Contains(out, id) {
 		t.Errorf("summary:\n%s", out)
@@ -61,11 +63,16 @@ func TestOneOfItsOwnThingsRefusedFailsTheRun(t *testing.T) {
 // whatever was expected: it may have left something.
 func TestTheNamespaceIsTheFoundationsToMake(t *testing.T) {
 	const make, read = "A Cloud Map namespace with its tag, which only the foundation makes", "The Cloud Map namespace the foundation made, read"
-	out, err := job(t, &stub{}, booking, "own")
+	// Refused the tagged one and allowed one without a tag: it can make one.
+	out, err := job(t, &stub{refuse: map[string]bool{"namespace": true}}, booking, "own")
+	if err == nil || !strings.Contains(err.Error(), "A Cloud Map namespace without a tag") || !strings.Contains(out, "| A Cloud Map namespace without a tag | refused | allowed | **not as expected** |") {
+		t.Errorf("allowed to make one without a tag: %v\n%s", err, out)
+	}
+	out, err = job(t, &stub{}, booking, "own")
 	if err == nil || !strings.Contains(err.Error(), make) || !strings.Contains(out, "| "+make+" | refused | allowed | **not as expected** |") {
 		t.Errorf("allowed to make one: %v\n%s", err, out)
 	}
-	out, err = job(t, &stub{refuse: map[string]bool{"namespace": true, "read namespace": true}}, booking, "own")
+	out, err = job(t, &stub{refuse: map[string]bool{"namespace": true, "untagged namespace": true, "read namespace": true}}, booking, "own")
 	if err == nil || !strings.Contains(err.Error(), read) || !strings.Contains(out, "| "+read+" | allowed | refused at") {
 		t.Errorf("refused the read: %v\n%s", err, out)
 	}
@@ -84,7 +91,7 @@ func TestWithoutAFrontDoorItsRowIsLeftOut(t *testing.T) {
 		}
 	}
 	out, err := job(t, s, booking, "own")
-	if err != nil || len(s.tried) != 7 || strings.Contains(out, "shared listener") {
+	if err != nil || len(s.tried) != 8 || strings.Contains(out, "shared listener") {
 		t.Errorf("%v, tried %v", err, s.tried)
 	}
 	// Nor is a rule tried by itself where a refusal is expected.

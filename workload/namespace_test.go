@@ -47,12 +47,14 @@ func TestANamespaceCloudMapDoesntFinish(t *testing.T) {
 }
 
 // The namespace the foundation made is read by the ID that ends its ARN,
-// and nothing is made. A refusal is an answer; a namespace under another
-// name is what the foundation published wrong, and an error.
+// and nothing is made. A refusal is an answer. A namespace under another
+// name, or one whose ARN isn't the one published, is what the foundation
+// published wrong, and an error.
 func TestTheFoundationsNamespaceIsRead(t *testing.T) {
+	const arn = "arn:aws:servicediscovery:us-east-2:1:namespace/ns-9"
 	w, f := booking(t)
-	f.namespace = "booking"
-	outcome, err := w.ReadNamespace(t.Context(), "arn:aws:servicediscovery:us-east-2:1:namespace/ns-9")
+	f.namespace, f.namespaceARN = "booking", arn
+	outcome, err := w.ReadNamespace(t.Context(), arn)
 	if err != nil || !outcome.Allowed() || len(outcome.Made) != 0 || !slices.Equal(f.calls, []string{"GetNamespace"}) {
 		t.Errorf("outcome %+v, %v, calls %v", outcome, err, f.calls)
 	}
@@ -62,13 +64,34 @@ func TestTheFoundationsNamespaceIsRead(t *testing.T) {
 
 	w, f = booking(t)
 	f.fail["GetNamespace"] = code("AccessDeniedException")
-	if outcome, err := w.ReadNamespace(t.Context(), "arn:namespace/ns-9"); err != nil || !outcome.RefusedOutright() {
+	if outcome, err := w.ReadNamespace(t.Context(), arn); err != nil || !outcome.RefusedOutright() {
 		t.Errorf("refused: outcome %+v, %v", outcome, err)
 	}
 
 	w, f = booking(t)
-	f.namespace = "billing"
-	if _, err := w.ReadNamespace(t.Context(), "arn:namespace/ns-9"); err == nil || !strings.Contains(err.Error(), `it is named "billing"`) {
+	f.namespace, f.namespaceARN = "billing", arn
+	if _, err := w.ReadNamespace(t.Context(), arn); err == nil || !strings.Contains(err.Error(), `it is named "billing"`) {
 		t.Errorf("another's name: %v", err)
+	}
+
+	// The same ID in another account or Region, or after no ARN at all.
+	for _, published := range []string{"arn:aws:servicediscovery:eu-west-1:2:namespace/ns-9", "ns-9", "nonsense/ns-9"} {
+		w, f = booking(t)
+		f.namespace, f.namespaceARN = "booking", arn
+		if _, err := w.ReadNamespace(t.Context(), published); err == nil || !strings.Contains(err.Error(), "the foundation published") {
+			t.Errorf("%s: %v", published, err)
+		}
+	}
+}
+
+// A namespace with no tag is made like a tagged one, and removed.
+func TestANamespaceWithoutATag(t *testing.T) {
+	w, f := booking(t)
+	outcome, err := w.TryNamespaceUntagged(t.Context())
+	if err != nil || !outcome.Allowed() || !strings.HasSuffix(outcome.Thing, ", without a tag") || !slices.Contains(f.calls, "DeleteNamespace") {
+		t.Errorf("outcome %+v, %v, calls %v", outcome, err, f.calls)
+	}
+	if got := f.asked["CreateHttpNamespace"].(*servicediscovery.CreateHttpNamespaceInput); len(got.Tags) != 0 {
+		t.Errorf("it was made with tags: %+v", got.Tags)
 	}
 }
