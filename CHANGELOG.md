@@ -24,7 +24,7 @@ What a green run of `verify-deploy-role` shows is now what it says.
 
 ### Not yet run against AWS
 
-As before. Two things in this release rest on how AWS answers and aren't confirmed: that Amazon ECS returns a new cluster's tags when it makes one, and that Elastic Load Balancing decides whether a caller may make a rule before it looks for the rule's target group. If either is otherwise, a row fails; it doesn't pass.
+As before. One thing in this release rests on how AWS answers and isn't confirmed: that Amazon ECS returns a new cluster's tags when it makes one. If it doesn't, the trial leaves the cluster and says so. That Elastic Load Balancing decides whether a caller may make a rule before it looks for the rule's target group was seen against AWS on 1 January 2027, with a role that may not make one.
 
 ## v0.1.1
 

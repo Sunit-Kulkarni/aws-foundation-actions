@@ -78,8 +78,11 @@ func (w Workload) TryClusterUnseen(ctx context.Context) (Outcome, error) {
 // caller may make the rule before it looks for the group: a caller that
 // isn't allowed is refused, and one that is allowed is told the group isn't
 // there, with nothing made. Both are answers. That order is AWS's, and
-// isn't written down by it: if it were the other way round, a caller that
-// isn't allowed would be reported as allowed, never the reverse.
+// isn't written down by it. It was seen on 1 January 2027: a role with no
+// permission to make a rule was refused, for a target group that didn't
+// exist and for one whose ARN was no ARN at all. If it were ever the other
+// way round, a caller that isn't allowed would be reported as allowed,
+// never the reverse.
 func (w Workload) TryRule(ctx context.Context, listener string, priority int32) (Outcome, error) {
 	// arn:aws:elasticloadbalancing:<region>:<account>:listener/...
 	parts := strings.SplitN(listener, ":", 6)
