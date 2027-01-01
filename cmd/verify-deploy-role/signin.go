@@ -17,7 +17,8 @@ import (
 // be the role it asked for.
 //
 // A sign-in that was skipped, because the workflow was given no role, is
-// no sign-in. The sign-in action itself would go on without a role and
+// no sign-in, and shows nothing: it passes only a run that expects none,
+// and never one that expects a refusal. The sign-in action itself would go on without a role and
 // report success, with whatever credentials the runner has.
 //
 // The sign-in action fails the same way for a refusal as for anything else
@@ -29,8 +30,8 @@ func signIn(ctx context.Context, runner *gha.Runner, connect func(context.Contex
 	if expected == "" {
 		expected = "allowed"
 	}
-	if expected != "allowed" && expected != "refused" {
-		return fmt.Errorf("EXPECT_SIGN_IN is %q: use allowed or refused", expected)
+	if expected != "allowed" && expected != "refused" && expected != "none" {
+		return fmt.Errorf("EXPECT_SIGN_IN is %q: use allowed, refused, or none for a run with no role", expected)
 	}
 	if outcome != "success" && outcome != "failure" && outcome != "skipped" {
 		return fmt.Errorf("SIGN_IN_OUTCOME is %q: pass the sign-in step's outcome", outcome)
@@ -43,6 +44,8 @@ func signIn(ctx context.Context, runner *gha.Runner, connect func(context.Contex
 	switch {
 	case outcome == "success" && expected == "refused":
 		return fmt.Errorf("the job was let in as the role, and a refusal was expected: the role's trust is wider than it should be")
+	case outcome == "success" && expected == "none":
+		return fmt.Errorf("a role was given and the job was let in, and EXPECT_SIGN_IN is none: use allowed")
 	case outcome == "success":
 		aws, err := connect(ctx)
 		if err != nil {
@@ -56,10 +59,14 @@ func signIn(ctx context.Context, runner *gha.Runner, connect func(context.Contex
 		}
 	case expected == "allowed":
 		return fmt.Errorf("the sign-in %s, and the job was expected to be let in: the sign-in step's log says why", ended[outcome])
+	case outcome == "skipped" && expected == "refused":
+		return fmt.Errorf("no role was given, so no sign-in was tried: nothing shows that AWS would refuse this run")
 	case outcome == "skipped":
-		return runner.Summary("**Sign-in:** not tried, because no role was given. That is what was expected.")
+		return runner.Summary("**Sign-in:** not tried, because no role was given, as expected. This run shows nothing about AWS.")
+	case expected == "none":
+		return fmt.Errorf("a role was given and a sign-in was tried, and EXPECT_SIGN_IN is none: use allowed or refused")
 	default:
-		return runner.Summary("**Sign-in:** failed, as expected. The sign-in step's log shows whether AWS refused the job's token, which is what was meant, or whether it failed for another reason.")
+		return runner.Summary("**Sign-in:** failed, as expected. **Read the sign-in step's log** to see that AWS refused the job's token: the step fails the same way for any other reason, and this check can't tell them apart.")
 	}
 	return runner.Summary("**Sign-in:** allowed, as expected, and the job is the role it asked for.")
 }

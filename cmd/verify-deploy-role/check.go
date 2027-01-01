@@ -101,13 +101,20 @@ func read(ctx context.Context, aws account, app contract.Application) (facts, er
 // namespace can be made with its tag by a role that isn't given
 // servicediscovery:TagResource. The foundation leaves that permission out
 // on purpose, and only AWS says whether making a tagged namespace needs it.
+//
+// Where a refusal is expected, each creation is tried by itself. A trial
+// of several steps stops at the first that AWS refuses, so a refused look
+// for a cluster would hide whether the cluster may be made, and a refused
+// target group would hide whether a rule may be put on the shared listener.
 func rows(w trials, found facts, expected expect) []row {
-	namespace := expected
+	cluster, namespace := row{"The ECS cluster", expected, w.TryCluster}, expected
 	if expected == allowed {
 		namespace = toLearn
+	} else {
+		cluster = row{"The ECS cluster, made without a look", expected, w.TryClusterUnseen}
 	}
 	all := []row{
-		{"The ECS cluster", expected, w.TryCluster},
+		cluster,
 		{"A log group", expected, w.TryLogGroup},
 		{"A secret", expected, w.TrySecret},
 		{"A security group with its tag", expected, func(ctx context.Context) (workload.Outcome, error) {
@@ -118,9 +125,15 @@ func rows(w trials, found facts, expected expect) []row {
 			return w.TryTaskDefinition(ctx, found.task)
 		}},
 	}
-	if found.listener != "" {
-		all = append(all, row{"A target group and a rule on the shared listener", expected, func(ctx context.Context) (workload.Outcome, error) {
-			return w.TryFrontDoor(ctx, found.vpc, found.listener, found.priority)
+	if found.listener == "" {
+		return all
+	}
+	all = append(all, row{"A target group and a rule on the shared listener", expected, func(ctx context.Context) (workload.Outcome, error) {
+		return w.TryFrontDoor(ctx, found.vpc, found.listener, found.priority)
+	}})
+	if expected == refused {
+		all = append(all, row{"A rule on the shared listener, by itself", expected, func(ctx context.Context) (workload.Outcome, error) {
+			return w.TryRule(ctx, found.listener, found.priority)
 		}})
 	}
 	return all

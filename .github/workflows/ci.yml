@@ -21,7 +21,7 @@ jobs:
       runner: ${{ vars.RUNNER || 'ubuntu-26.04-arm' }}
 
   # The whole check of a deploy role, with no AWS: there is no role to sign
-  # in as, so the sign-in fails, which is what this run says it expects.
+  # in as, so no sign-in is tried, which is what this run says it expects.
   self-test:
     name: Verify deploy role, without AWS
     permissions:
@@ -33,4 +33,4 @@ jobs:
       application: booking
       environment: self-test
       region: us-east-2
-      expect-sign-in: refused
+      expect-sign-in: none

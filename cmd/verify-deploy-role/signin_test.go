@@ -11,17 +11,22 @@ func TestTheSignInIsComparedWithWhatWasExpected(t *testing.T) {
 		signedIn                 bool
 		summary, want            string
 	}{
-		"let in as expected":           {"allowed", "success", "run-7", true, "allowed, as expected", ""},
-		"let in, expected by default":  {"", "success", "", true, "allowed, as expected", ""},
-		"kept out as expected":         {"refused", "failure", "", false, "failed, as expected", ""},
-		"no role, as expected":         {"refused", "skipped", "", false, "not tried, because no role was given", ""},
-		"let in when it shouldn't be":  {"refused", "success", "", false, "", "the role's trust is wider than it should be"},
-		"kept out when it shouldn't":   {"allowed", "failure", "", false, "", "the sign-in failed, and the job was expected to be let in"},
-		"no role when one was meant":   {"allowed", "skipped", "", false, "", "was skipped for want of a role"},
-		"let in under another session": {"allowed", "success", "run-8", false, "", "the job's session is run-7, not run-8"},
-		"an expectation misspelt":      {"denied", "success", "", false, "", "EXPECT_SIGN_IN"},
-		"a step that was cancelled":    {"allowed", "cancelled", "", false, "", "SIGN_IN_OUTCOME"},
-		"no outcome passed":            {"allowed", "", "", false, "", "SIGN_IN_OUTCOME"},
+		"let in as expected":          {"allowed", "success", "run-7", true, "allowed, as expected", ""},
+		"let in, expected by default": {"", "success", "", true, "allowed, as expected", ""},
+		"kept out as expected":        {"refused", "failure", "", false, "failed, as expected", ""},
+		"no role, as expected":        {"none", "skipped", "", false, "not tried, because no role was given", ""},
+		// A run with no role shows nothing about AWS, so it can't be the
+		// refusal that a run from another branch is there to show.
+		"no role when a refusal was meant": {"refused", "skipped", "", false, "", "nothing shows that AWS would refuse this run"},
+		"a role when none was meant":       {"none", "failure", "", false, "", "EXPECT_SIGN_IN is none"},
+		"let in when no role was meant":    {"none", "success", "", false, "", "EXPECT_SIGN_IN is none"},
+		"let in when it shouldn't be":      {"refused", "success", "", false, "", "the role's trust is wider than it should be"},
+		"kept out when it shouldn't":       {"allowed", "failure", "", false, "", "the sign-in failed, and the job was expected to be let in"},
+		"no role when one was meant":       {"allowed", "skipped", "", false, "", "was skipped for want of a role"},
+		"let in under another session":     {"allowed", "success", "run-8", false, "", "the job's session is run-7, not run-8"},
+		"an expectation misspelt":          {"denied", "success", "", false, "", "EXPECT_SIGN_IN"},
+		"a step that was cancelled":        {"allowed", "cancelled", "", false, "", "SIGN_IN_OUTCOME"},
+		"no outcome passed":                {"allowed", "", "", false, "", "SIGN_IN_OUTCOME"},
 	} {
 		env := map[string]string{"EXPECT_SIGN_IN": test.expect, "SIGN_IN_OUTCOME": test.outcome, "DEPLOY_ROLE": deployRole, "ROLE_SESSION": test.session}
 		out, err := job(t, &stub{}, env, "sign-in")

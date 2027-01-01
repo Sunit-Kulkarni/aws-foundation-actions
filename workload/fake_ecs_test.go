@@ -20,7 +20,13 @@ func (f *fake) DescribeClusters(ctx context.Context, in *ecs.DescribeClustersInp
 }
 
 func (f *fake) CreateCluster(ctx context.Context, in *ecs.CreateClusterInput, _ ...func(*ecs.Options)) (*ecs.CreateClusterOutput, error) {
-	return &ecs.CreateClusterOutput{}, f.call(ctx, "CreateCluster", in)
+	// ECS answers with the cluster: the one it made, with the tags asked
+	// for, or the one that was there, with its own.
+	out := &ecs.CreateClusterOutput{Cluster: &ecstypes.Cluster{ClusterName: in.ClusterName, Tags: in.Tags}}
+	if f.cluster != "" {
+		out.Cluster.Tags = nil
+	}
+	return out, f.call(ctx, "CreateCluster", in)
 }
 
 func (f *fake) DeleteCluster(ctx context.Context, in *ecs.DeleteClusterInput, _ ...func(*ecs.Options)) (*ecs.DeleteClusterOutput, error) {
