@@ -14,7 +14,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: <owner>/aws-foundation-actions/.github/workflows/verify-deploy-role.yml@61a17ab904bf3e22e2ddebb0718ff10e5ded024d # v0.1.1
+    uses: <owner>/aws-foundation-actions/.github/workflows/verify-deploy-role.yml@531c28f5bc50705c55919ce8a085969732f1467b # v0.2.0
     with:
       application: <name>
       environment: staging
