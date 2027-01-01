@@ -2,6 +2,7 @@ package workload
 
 import (
 	"errors"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -23,14 +24,40 @@ func Refused(err error) bool {
 	return errors.As(err, &answered) && slices.Contains(refusals, answered.ErrorCode())
 }
 
-// Reason is AWS's own words for an error, without the request's ID, for a
-// person to read. It is empty for an error that isn't AWS's.
+// notAllowed finds what a refusal was of, in the sentence most of AWS's
+// services answer with.
+var notAllowed = regexp.MustCompile(`is not authorized to perform: (\S+) on resource: (\S+)`)
+
+// maxReason is how much of a reason that isn't in that sentence is kept.
+const maxReason = 200
+
+// Reason says what AWS refused, for a person to read: its code, and the
+// action and the resource if AWS named them. It is empty for an error that
+// isn't AWS's.
+//
+// AWS's own message says more than a reader needs, and a run's summary can
+// be public: it names the role and its session, and Amazon EC2 adds an
+// encoded message, an ID and a link to the console. None of that is kept.
+// A message that doesn't name an action and a resource is kept up to its
+// first sentence.
 func Reason(err error) string {
 	var answered smithy.APIError
 	if !errors.As(err, &answered) {
 		return ""
 	}
-	return strings.TrimSpace(answered.ErrorCode() + ": " + answered.ErrorMessage())
+	message := answered.ErrorMessage()
+	if found := notAllowed.FindStringSubmatch(message); found != nil {
+		return answered.ErrorCode() + ": not allowed " + found[1] + " on " + found[2]
+	}
+	for _, end := range []string{". ", " Go to https://", " Encoded authorization failure message"} {
+		if at := strings.Index(message, end); at >= 0 {
+			message = message[:at]
+		}
+	}
+	if len(message) > maxReason {
+		message = message[:maxReason] + "…"
+	}
+	return strings.TrimSpace(answered.ErrorCode() + ": " + message)
 }
 
 // isCode says whether err is an answer from AWS with the code.

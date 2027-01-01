@@ -102,9 +102,24 @@ func (r *Runner) appendTo(variable, text string) error {
 }
 
 // Summary adds Markdown to the job's summary, with AWS account IDs hidden.
+//
+// On GitHub it also writes the same text to the job's log. A summary is
+// shown only on the run's page, to someone signed in, and GitHub's API
+// doesn't give it: the log is how a script, or a reader of the log, sees
+// what a run found. Each line there starts with a mark, so that no line of
+// a summary, which can hold text the command didn't choose, starts as a
+// workflow command would.
 func (r *Runner) Summary(markdown string) error {
 	if !strings.HasSuffix(markdown, "\n") {
 		markdown += "\n"
 	}
-	return r.appendTo("GITHUB_STEP_SUMMARY", Redact(markdown))
+	text := Redact(markdown)
+	if r.Getenv("GITHUB_STEP_SUMMARY") != "" {
+		for line := range strings.Lines(text) {
+			if _, err := io.WriteString(r.Out, "> "+strings.TrimRight(line, "\r\n")+"\n"); err != nil {
+				return err
+			}
+		}
+	}
+	return r.appendTo("GITHUB_STEP_SUMMARY", text)
 }

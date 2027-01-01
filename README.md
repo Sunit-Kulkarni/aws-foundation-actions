@@ -4,7 +4,7 @@ Shared GitHub workflows, an action and Go packages for the pipelines of applicat
 
 A caller's workflow is a few lines that name a workflow here by commit. The logic is in Go, with tests, and not in shell inside a workflow.
 
-**Status:** [`v0.2.0`](CHANGELOG.md) is released. `go-checks` is in daily use. `verify-deploy-role` has not run against AWS.
+**Status:** [`v0.2.0`](CHANGELOG.md) is released. `go-checks` is in daily use. `verify-deploy-role` has run against AWS once.
 
 ## What is here
 

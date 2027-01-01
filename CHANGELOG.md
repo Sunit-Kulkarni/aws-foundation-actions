@@ -4,6 +4,23 @@ What changed in each release, newest first. A release's notes on GitHub are its 
 
 [docs/versions.md](docs/versions.md) says what a version promises. Before `v1.0.0`, a release whose second number rises may break a caller, and its entry says how under **Breaking**.
 
+## v0.2.1
+
+From the first run of `verify-deploy-role` against AWS.
+
+### Fixed
+
+- **The security group trial was refused by Amazon EC2 as malformed,** before any question of permission: its description had an apostrophe, which EC2 doesn't allow in one. So `v0.2.0` can't show whether a role may make and change its security group. Every trial now gives one description, within EC2's rule.
+
+### Changed
+
+- **A refusal's row says the action and the resource, and no more.** AWS's message also names the role and its session, and EC2's adds an encoded message, an ID and a link to the console. A run's summary can be on a public repository.
+- **A run's tables are also in the job's log,** each line behind a mark. The summary is shown only on the run's page, to someone signed in, and GitHub's API doesn't give it.
+
+### Run against AWS
+
+With `v0.2.0`, from an application's repository, on 1 January 2027: the sign-in, the cluster, a log group, a secret, a task definition, and a target group with a rule on the shared listener were made and removed by a deploy role, and all eight of another application's things were refused. Not yet: a security group, the tasks, and a refused sign-in.
+
 ## v0.2.0
 
 What a green run of `verify-deploy-role` shows is now what it says.
