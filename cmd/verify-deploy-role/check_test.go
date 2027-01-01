@@ -23,8 +23,8 @@ func TestItsOwnThingsAreTriedAndAllowed(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"booking: cluster", "booking: log group", "booking: secret", "booking: security group vpc-1", "booking: namespace",
-		"booking: task definition arn:role/execution arn:role/task us-east-2", "booking: untagged namespace", "booking: read namespace arn:namespace/ns-1",
+		"booking: cluster", "booking: log group", "booking: secret", "booking: security group vpc-1", "booking: namespace", "booking: untagged namespace",
+		"booking: task definition arn:role/execution arn:role/task us-east-2", "booking: read namespace arn:namespace/ns-1",
 		"booking: front door vpc-1 arn:listener 49000",
 	}
 	if !slices.Equal(s.tried, want) {
@@ -96,7 +96,7 @@ func TestWithoutAFrontDoorItsRowIsLeftOut(t *testing.T) {
 	}
 	// Nor is a rule tried by itself where a refusal is expected.
 	s.tried, s.refuse = nil, everyRefusal()
-	if out, err := job(t, s, booking, "refusals"); err != nil || len(s.tried) != 6 || strings.Contains(out, "shared listener") {
+	if out, err := job(t, s, booking, "refusals"); err != nil || len(s.tried) != 7 || strings.Contains(out, "shared listener") {
 		t.Errorf("%v, tried %v", err, s.tried)
 	}
 }
