@@ -39,7 +39,8 @@ const maxReason = 200
 // be public: it names the role and its session, and Amazon EC2 adds an
 // encoded message, an ID and a link to the console. None of that is kept.
 // A message that doesn't name an action and a resource is kept up to its
-// first sentence.
+// first sentence, and only if it names no user, role or ARN: otherwise the
+// code stands alone.
 func Reason(err error) string {
 	var answered smithy.APIError
 	if !errors.As(err, &answered) {
@@ -48,6 +49,14 @@ func Reason(err error) string {
 	message := answered.ErrorMessage()
 	if found := notAllowed.FindStringSubmatch(message); found != nil {
 		return answered.ErrorCode() + ": not allowed " + found[1] + " on " + found[2]
+	}
+	// A message of another shape is kept only if it names no one: its
+	// first sentence, short. One that names a user, a role or any ARN is
+	// dropped, and the code stands alone.
+	for _, names := range []string{"arn:", "User", "user", "role", "Role", "session"} {
+		if strings.Contains(message, names) {
+			return answered.ErrorCode()
+		}
 	}
 	for _, end := range []string{". ", " Go to https://", " Encoded authorization failure message"} {
 		if at := strings.Index(message, end); at >= 0 {

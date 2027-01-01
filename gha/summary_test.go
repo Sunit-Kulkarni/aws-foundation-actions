@@ -6,26 +6,38 @@ import (
 )
 
 // A summary is shown only on the run's page and GitHub's API doesn't give
-// it, so on GitHub it is written to the log as well. Each line there
-// starts with a mark: a summary can hold text the command didn't choose,
-// and a line of it mustn't start as a workflow command would.
-func TestTheSummaryAlsoGoesToTheLog(t *testing.T) {
+// it, so on GitHub it is written to the log as well. A summary can hold
+// text the command didn't choose, and the runner reads workflow commands
+// out of a step's lines, wherever in a line they stand. So the summary is
+// printed between the runner's own stop and start: nothing in it is read
+// as a command.
+func TestTheSummaryAlsoGoesToTheLogWithCommandsStopped(t *testing.T) {
 	r, out, read := onGitHub(t)
-	summary := "### What was tried\n\n| A rule | refused |\n::error::made up by what AWS said\n  ::add-mask::x\nan ID: " + id
+	summary := "### What was tried\n\n| A rule | refused |\n::error::made up by what AWS said\ntext, then ##[add-mask]x\nan ID: " + id
 	if err := r.Summary(summary); err != nil {
 		t.Fatal(err)
 	}
 	if got := read("GITHUB_STEP_SUMMARY"); !strings.Contains(got, "### What was tried\n\n| A rule | refused |\n") || strings.Contains(got, id) {
 		t.Errorf("the summary's file holds %q", got)
 	}
-	want := "> ### What was tried\n> \n> | A rule | refused |\n> ::error::made up by what AWS said\n>   ::add-mask::x\n> an ID: [account ID]\n"
+	want := "::stop-commands::END\n### What was tried\n\n| A rule | refused |\n::error::made up by what AWS said\ntext, then ##[add-mask]x\nan ID: [account ID]\n::END::\n"
 	if out.String() != want {
 		t.Errorf("the log holds\n%q\nwant\n%q", out.String(), want)
 	}
-	for line := range strings.Lines(out.String()) {
-		if strings.HasPrefix(strings.TrimSpace(line), "::") {
-			t.Errorf("a line of the log starts a workflow command: %q", line)
-		}
+}
+
+// The word that starts commands again is made for each summary, and a
+// summary that holds it is refused: it could start them early.
+func TestASummaryCantStartCommandsAgainItself(t *testing.T) {
+	r, out, _ := onGitHub(t)
+	if err := r.Summary("a line\n::END::\n::add-mask::x"); err == nil || out.Len() != 0 {
+		t.Errorf("got error %v, and the log holds %q", err, out.String())
+	}
+	fresh := New()
+	one, _ := fresh.delimiter()
+	two, _ := fresh.delimiter()
+	if one == two || len(one) < 20 {
+		t.Errorf("the words were %q and %q", one, two)
 	}
 }
 

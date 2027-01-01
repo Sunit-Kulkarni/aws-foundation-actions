@@ -64,7 +64,11 @@ func TestAReasonKeepsTheActionAndTheResourceAndNoMore(t *testing.T) {
 			"AccessDeniedException: not allowed secretsmanager:CreateSecret on unowned/try-fhio"},
 		"Cloud Map, which gives no reason": {"AccessDeniedException", "UnknownError", "AccessDeniedException: UnknownError"},
 		"a message of another shape":       {"AccessDenied", "Nothing of the kind is allowed here. Go to https://console.example/x for more.", "AccessDenied: Nothing of the kind is allowed here"},
-		"a long message":                   {"AccessDenied", strings.Repeat("no ", 100), "AccessDenied: " + strings.Repeat("no ", 100)[:200] + "…"},
+		// Another shape that names who asked: nothing of it is kept.
+		"a message of another shape that names the role": {"AccessDenied",
+			who + "may not do this here. See the policy.", "AccessDenied"},
+		"one that names an ARN only": {"AccessDenied", "Access to arn:aws:s3:::a-bucket is denied.", "AccessDenied"},
+		"a long message":             {"AccessDenied", strings.Repeat("no ", 100), "AccessDenied: " + strings.Repeat("no ", 100)[:200] + "…"},
 	} {
 		got := Reason(&smithy.GenericAPIError{Code: test.code, Message: test.message})
 		if got != test.want {

@@ -15,7 +15,7 @@ From the first run of `verify-deploy-role` against AWS.
 ### Changed
 
 - **A refusal's row says the action and the resource, and no more.** AWS's message also names the role and its session, and EC2's adds an encoded message, an ID and a link to the console. A run's summary can be on a public repository.
-- **A run's tables are also in the job's log,** each line behind a mark. The summary is shown only on the run's page, to someone signed in, and GitHub's API doesn't give it.
+- **A run's tables are also in the job's log,** printed with the runner's reading of workflow commands stopped, since a table can hold text from AWS. The summary is shown only on the run's page, to someone signed in, and GitHub's API doesn't give it.
 
 ### Run against AWS
 
