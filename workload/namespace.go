@@ -22,6 +22,17 @@ import (
 // has. If the wait for that fails, the namespace may be there with an ID
 // this trial never learned: that is an error that says so.
 func (w Workload) TryNamespace(ctx context.Context) (Outcome, error) {
+	return w.tryNamespace(ctx, "", []sdtypes.Tag{{Key: aws.String(contract.ApplicationTag), Value: aws.String(w.App.Name())}})
+}
+
+// TryNamespaceUntagged makes a namespace with no tag and deletes it. A
+// role that is refused a tagged one may be refused only the tagging: this
+// shows whether it can make a namespace at all.
+func (w Workload) TryNamespaceUntagged(ctx context.Context) (Outcome, error) {
+	return w.tryNamespace(ctx, ", without a tag", nil)
+}
+
+func (w Workload) tryNamespace(ctx context.Context, kind string, tags []sdtypes.Tag) (Outcome, error) {
 	own, err := w.own()
 	if err != nil {
 		return Outcome{}, err
@@ -30,11 +41,10 @@ func (w Workload) TryNamespace(ctx context.Context) (Outcome, error) {
 	var operation *string
 	var id string
 	notMade := false
-	return try(ctx, "namespace "+name,
+	return try(ctx, "namespace "+name+kind,
 		step{what: "make it", do: func(ctx context.Context) error {
 			started, err := w.CloudMap.CreateHttpNamespace(ctx, &servicediscovery.CreateHttpNamespaceInput{
-				Name: &name, Description: aws.String(description),
-				Tags: []sdtypes.Tag{{Key: aws.String(contract.ApplicationTag), Value: aws.String(w.App.Name())}},
+				Name: &name, Description: aws.String(description), Tags: tags,
 			})
 			if err != nil {
 				return err
@@ -94,22 +104,29 @@ func (w Workload) finished(ctx context.Context, operation *string) (string, erro
 
 // ReadNamespace reads the namespace that the foundation made for the
 // application, by the ARN the foundation publishes, and makes nothing.
-// Cloud Map reads a namespace by the ID that ends its ARN.
+// Cloud Map reads a namespace by the ID that ends its ARN, so the ARN it
+// answers with is compared with the one published: an ARN of another
+// account or Region, or one that is no ARN, could end with the same ID.
 //
-// A namespace that isn't named after the application is an error, not an
-// answer about the role: what the foundation published is wrong.
+// A namespace with another ARN, or one that isn't named after the
+// application, is an error, not an answer about the role: what the
+// foundation published is wrong.
 func (w Workload) ReadNamespace(ctx context.Context, arn string) (Outcome, error) {
-	id, name := arn[strings.LastIndex(arn, "/")+1:], ""
+	id, name, found := arn[strings.LastIndex(arn, "/")+1:], "", ""
 	outcome, err := try(ctx, "namespace of "+w.App.Name(),
 		step{what: "read it", do: func(ctx context.Context) error {
 			got, err := w.CloudMap.GetNamespace(ctx, &servicediscovery.GetNamespaceInput{Id: &id})
 			if err == nil && got.Namespace != nil {
-				name = aws.ToString(got.Namespace.Name)
+				name, found = aws.ToString(got.Namespace.Name), aws.ToString(got.Namespace.Arn)
 			}
 			return err
 		}},
 	)
-	if err == nil && outcome.Allowed() && name != w.App.Name() {
+	switch {
+	case err != nil || !outcome.Allowed():
+	case found != arn:
+		err = fmt.Errorf("%s: the foundation published %q, and Cloud Map read %q by its ID", outcome.Thing, arn, found)
+	case name != w.App.Name():
 		err = fmt.Errorf("%s: it is named %q, and the foundation names it %q", outcome.Thing, name, w.App.Name())
 	}
 	return outcome, err

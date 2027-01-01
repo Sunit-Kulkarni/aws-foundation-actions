@@ -76,6 +76,9 @@ func (o of) TryCluster(context.Context) (workload.Outcome, error)   { return o.t
 func (o of) TryLogGroup(context.Context) (workload.Outcome, error)  { return o.try("log group") }
 func (o of) TrySecret(context.Context) (workload.Outcome, error)    { return o.try("secret") }
 func (o of) TryNamespace(context.Context) (workload.Outcome, error) { return o.try("namespace") }
+func (o of) TryNamespaceUntagged(context.Context) (workload.Outcome, error) {
+	return o.try("untagged namespace")
+}
 func (o of) ReadNamespace(_ context.Context, arn string) (workload.Outcome, error) {
 	return o.try("read namespace", arn)
 }

@@ -15,6 +15,7 @@ type trials interface {
 	TrySecret(context.Context) (workload.Outcome, error)
 	TrySecurityGroup(ctx context.Context, vpc string) (workload.Outcome, error)
 	TryNamespace(context.Context) (workload.Outcome, error)
+	TryNamespaceUntagged(context.Context) (workload.Outcome, error)
 	ReadNamespace(ctx context.Context, arn string) (workload.Outcome, error)
 	TryTaskDefinition(context.Context, workload.Task) (workload.Outcome, error)
 	TryFrontDoor(ctx context.Context, vpc, listener string, priority int32) (workload.Outcome, error)

@@ -13,9 +13,13 @@ The foundation now makes each application's Cloud Map namespace, and the check f
 - **The foundation must publish `namespace/arn`** under an application's parameters. `contract`'s `Application.Read` returns it as `Given.Namespace` and fails without it, so `verify-deploy-role` stops before trying anything against a foundation that doesn't publish one.
 - **Making a namespace under the application's own name must now be refused.** That row used to report AWS's answer without failing the run. A role that can make one was given `servicediscovery:TagResource`, which AWS can't keep to the role's own namespaces.
 
+- **A namespace without a tag must be refused too.** `own` and `refusals` each try one, since a role refused a tagged namespace may have been refused only the tagging.
+- **For Go callers, `workload.CloudMap` has a new method, `GetNamespace`.** A client or a fake of your own must have it. AWS's own client does.
+- **For Go callers, `contract.Given` has a new field, `Namespace`.** A literal written without field names no longer compiles: name its fields.
+
 ### Added
 
-- **`own` reads the namespace the foundation made,** by the ARN it publishes, and fails if the role can't. `workload.ReadNamespace` is the trial.
+- **`own` reads the namespace the foundation made,** by the ARN it publishes, and fails if the role can't, or if Cloud Map's ARN for it isn't the one published. `workload.ReadNamespace` is the trial, and `workload.TryNamespaceUntagged` the one without a tag.
 
 ### Why
 

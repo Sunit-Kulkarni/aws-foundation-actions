@@ -10,7 +10,7 @@ import (
 func everyRefusal() map[string]bool {
 	return map[string]bool{
 		"cluster unseen": true, "log group": true, "secret": true, "security group": true,
-		"namespace": true, "task definition": true, "front door": true, "rule": true,
+		"namespace": true, "untagged namespace": true, "task definition": true, "front door": true, "rule": true,
 	}
 }
 
@@ -25,14 +25,14 @@ func TestAnothersThingsAreTriedAndRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"unowned: cluster unseen", "unowned: log group", "unowned: secret", "unowned: security group vpc-1", "unowned: namespace",
+		"unowned: cluster unseen", "unowned: log group", "unowned: secret", "unowned: security group vpc-1", "unowned: namespace", "unowned: untagged namespace",
 		"unowned: task definition arn:role/execution arn:role/task us-east-2", "unowned: front door vpc-1 arn:listener 49000", "unowned: rule arn:listener 49000",
 	}
 	if !slices.Equal(s.tried, want) {
 		t.Errorf("tried %v, want %v", s.tried, want)
 	}
 	// The foundation's namespace is the application's own, and isn't read here.
-	if !strings.Contains(out, "### Another application's things") || strings.Contains(out, "read") || strings.Count(out, "| as expected |") != 8 {
+	if !strings.Contains(out, "### Another application's things") || strings.Contains(out, "read") || strings.Count(out, "| as expected |") != 9 {
 		t.Errorf("summary:\n%s", out)
 	}
 }
@@ -42,9 +42,11 @@ func TestAnothersThingsAreTriedAndRefused(t *testing.T) {
 // to hide: making the cluster, and a rule on the shared listener.
 func TestEachThingOfAnothersThatIsAllowedFailsTheRun(t *testing.T) {
 	for trial, label := range map[string]string{
-		"log group":      "A log group",
-		"cluster unseen": "The ECS cluster, made without a look",
-		"rule":           "A rule on the shared listener, by itself",
+		"log group": "A log group",
+		// Refused the tagged namespace only for its tagging.
+		"untagged namespace": "A Cloud Map namespace without a tag",
+		"cluster unseen":     "The ECS cluster, made without a look",
+		"rule":               "A rule on the shared listener, by itself",
 	} {
 		refuse := everyRefusal()
 		delete(refuse, trial)
@@ -53,8 +55,8 @@ func TestEachThingOfAnothersThatIsAllowedFailsTheRun(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "another application's things: not as expected: "+label) || !strings.Contains(out, "| "+label+" | refused | allowed | **not as expected** |") {
 			t.Errorf("%s allowed: %v\n%s", trial, err, out)
 		}
-		if len(s.tried) != 8 {
-			t.Errorf("%s allowed: tried %d, want all 8", trial, len(s.tried))
+		if len(s.tried) != 9 {
+			t.Errorf("%s allowed: tried %d, want all 9", trial, len(s.tried))
 		}
 	}
 }
@@ -74,7 +76,7 @@ func TestARefusalAfterSomethingWasMadeIsNoRefusal(t *testing.T) {
 		t.Errorf("summary:\n%s", out)
 	}
 	// Of its own things, the same answer is a plain refusal, and wrong too.
-	s = &stub{refuse: map[string]bool{"namespace": true}, late: map[string]bool{"front door": true}}
+	s = &stub{refuse: own(), late: map[string]bool{"front door": true}}
 	if _, err := job(t, s, booking, "own"); err == nil {
 		t.Error("its own thing refused part-way passed")
 	}

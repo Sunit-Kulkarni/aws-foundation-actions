@@ -46,8 +46,8 @@ Each step is a subcommand of `cmd/verify-deploy-role`. The job's summary gets a 
 | Step | Passes when |
 | --- | --- |
 | `sign-in` | The sign-in ended as expected, and a job that was let in is the role it asked for |
-| `own` | AWS allows each of the application's own things: its cluster, a log group, a secret, a tagged security group, a task definition, a target group with a rule. It reads the Cloud Map namespace the foundation made for it, and is refused one of its own making |
-| `refusals` | AWS refuses the same things under another application's name, before anything is made. Each creation is tried by itself: the cluster without a look first, and a rule on the shared listener without a target group |
+| `own` | AWS allows each of the application's own things: its cluster, a log group, a secret, a tagged security group, a task definition, a target group with a rule. It reads the Cloud Map namespace the foundation made for it, and is refused one of its own making, with its tag or without |
+| `refusals` | AWS refuses the same things under another application's name, before anything is made, and a namespace with no tag. Each creation is tried by itself: the cluster without a look first, and a rule on the shared listener without a target group |
 | `tasks` | A task handed the service login's password runs and prints the password's length. A task handed the migration login's password never starts, because the secret can't be read |
 
 Every trial removes what it made. A trial that fails, as opposed to being refused, fails the run whatever was expected.
@@ -63,6 +63,7 @@ Every trial removes what it made. A trial that fails, as opposed to being refuse
 - **A run that expects a refusal still needs the role.** `expect-sign-in: refused` with no role fails: no sign-in was tried, so nothing shows that AWS would refuse it.
 - **The deployment must hold the same concurrency group,** `foundation-<application>-<environment>`. The check makes and deletes the application's ECS cluster, and must not run beside a deployment or beside itself.
 - **The foundation must publish the application's namespace,** at `namespace/arn` under the application's parameters. Against a foundation that doesn't, the `own`, `refusals` and `tasks` steps stop before trying anything.
+- **Someone with wider access must be able to clean up.** A trial that AWS allows and that the role then can't remove fails the run and names what it left. A role wrongly allowed to make a Cloud Map namespace may not be allowed to delete it, and each run would leave another, up to the account's quota. An administrator deletes what is named `<application>-try-<four characters>` or `unowned-try-<four characters>` and described as "A trial of what a deploy role may do. Safe to delete.", before the next run.
 - **Run it before the application's first deployment.** If the cluster exists, the check stops without touching it.
 - **It checks out this repository** to run its own code. See [how a reusable workflow finds its own code](architecture.md#how-a-reusable-workflow-finds-its-own-code).
 
