@@ -70,6 +70,7 @@ var published = map[string]string{
 	"/foundation/applications/booking/roles/migrate-execution/arn": "arn:migrate-execution",
 	"/foundation/applications/booking/roles/task/arn":              "arn:task",
 	"/foundation/applications/booking/images/registry":             "registry.example.com",
+	"/foundation/applications/booking/namespace/arn":               "arn:namespace/ns-1",
 }
 
 func account() *store { return &store{values: maps.Clone(published)} }

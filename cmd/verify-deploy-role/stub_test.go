@@ -76,6 +76,9 @@ func (o of) TryCluster(context.Context) (workload.Outcome, error)   { return o.t
 func (o of) TryLogGroup(context.Context) (workload.Outcome, error)  { return o.try("log group") }
 func (o of) TrySecret(context.Context) (workload.Outcome, error)    { return o.try("secret") }
 func (o of) TryNamespace(context.Context) (workload.Outcome, error) { return o.try("namespace") }
+func (o of) ReadNamespace(_ context.Context, arn string) (workload.Outcome, error) {
+	return o.try("read namespace", arn)
+}
 func (o of) TrySecurityGroup(_ context.Context, vpc string) (workload.Outcome, error) {
 	return o.try("security group", vpc)
 }
@@ -114,6 +117,7 @@ func published() map[string]string {
 		"/foundation/ingress/vpc-origin/id": "vo-1", "/foundation/ingress/distribution/id": "d-1",
 		"/foundation/ingress/distribution/domain-name":     "d.example",
 		"/foundation/applications/booking/images/registry": "registry.example",
+		"/foundation/applications/booking/namespace/arn":   "arn:namespace/ns-1",
 	}
 	for _, tier := range []string{"load-balancer", "app", "database"} {
 		values["/foundation/network/subnets/"+tier] = "subnet-1,subnet-2"

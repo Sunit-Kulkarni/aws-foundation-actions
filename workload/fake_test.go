@@ -37,6 +37,8 @@ type fake struct {
 	cluster string
 	// operation is how Cloud Map's operations end; empty is success.
 	operation sdtypes.OperationStatus
+	// namespace is the name of the namespace that is read.
+	namespace string
 	pages     []map[string]string
 	// looks counts the looks at a task; it is running at the first and
 	// has stopped at the second, unless neverStops, and once it is asked
@@ -120,6 +122,10 @@ func (f *fake) DeleteSecurityGroup(ctx context.Context, in *ec2.DeleteSecurityGr
 
 func (f *fake) CreateHttpNamespace(ctx context.Context, in *servicediscovery.CreateHttpNamespaceInput, _ ...func(*servicediscovery.Options)) (*servicediscovery.CreateHttpNamespaceOutput, error) {
 	return &servicediscovery.CreateHttpNamespaceOutput{OperationId: aws.String("create")}, f.call(ctx, "CreateHttpNamespace", in)
+}
+
+func (f *fake) GetNamespace(ctx context.Context, in *servicediscovery.GetNamespaceInput, _ ...func(*servicediscovery.Options)) (*servicediscovery.GetNamespaceOutput, error) {
+	return &servicediscovery.GetNamespaceOutput{Namespace: &sdtypes.Namespace{Name: aws.String(f.namespace)}}, f.call(ctx, "GetNamespace", in)
 }
 
 func (f *fake) DeleteNamespace(ctx context.Context, in *servicediscovery.DeleteNamespaceInput, _ ...func(*servicediscovery.Options)) (*servicediscovery.DeleteNamespaceOutput, error) {

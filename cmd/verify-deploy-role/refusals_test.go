@@ -31,8 +31,8 @@ func TestAnothersThingsAreTriedAndRefused(t *testing.T) {
 	if !slices.Equal(s.tried, want) {
 		t.Errorf("tried %v, want %v", s.tried, want)
 	}
-	// Under another's name nothing is to learn: a namespace must be refused.
-	if !strings.Contains(out, "### Another application's things") || strings.Contains(out, "to learn") || strings.Count(out, "| as expected |") != 8 {
+	// The foundation's namespace is the application's own, and isn't read here.
+	if !strings.Contains(out, "### Another application's things") || strings.Contains(out, "read") || strings.Count(out, "| as expected |") != 8 {
 		t.Errorf("summary:\n%s", out)
 	}
 }
@@ -74,7 +74,7 @@ func TestARefusalAfterSomethingWasMadeIsNoRefusal(t *testing.T) {
 		t.Errorf("summary:\n%s", out)
 	}
 	// Of its own things, the same answer is a plain refusal, and wrong too.
-	s = &stub{late: map[string]bool{"front door": true}}
+	s = &stub{refuse: map[string]bool{"namespace": true}, late: map[string]bool{"front door": true}}
 	if _, err := job(t, s, booking, "own"); err == nil {
 		t.Error("its own thing refused part-way passed")
 	}

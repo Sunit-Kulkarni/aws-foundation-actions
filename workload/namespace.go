@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -89,4 +90,27 @@ func (w Workload) finished(ctx context.Context, operation *string) (string, erro
 		}
 	}
 	return "", errors.New("its operation hadn't finished after two minutes")
+}
+
+// ReadNamespace reads the namespace that the foundation made for the
+// application, by the ARN the foundation publishes, and makes nothing.
+// Cloud Map reads a namespace by the ID that ends its ARN.
+//
+// A namespace that isn't named after the application is an error, not an
+// answer about the role: what the foundation published is wrong.
+func (w Workload) ReadNamespace(ctx context.Context, arn string) (Outcome, error) {
+	id, name := arn[strings.LastIndex(arn, "/")+1:], ""
+	outcome, err := try(ctx, "namespace of "+w.App.Name(),
+		step{what: "read it", do: func(ctx context.Context) error {
+			got, err := w.CloudMap.GetNamespace(ctx, &servicediscovery.GetNamespaceInput{Id: &id})
+			if err == nil && got.Namespace != nil {
+				name = aws.ToString(got.Namespace.Name)
+			}
+			return err
+		}},
+	)
+	if err == nil && outcome.Allowed() && name != w.App.Name() {
+		err = fmt.Errorf("%s: it is named %q, and the foundation names it %q", outcome.Thing, name, w.App.Name())
+	}
+	return outcome, err
 }

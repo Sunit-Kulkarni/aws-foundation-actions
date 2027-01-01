@@ -15,6 +15,7 @@ type trials interface {
 	TrySecret(context.Context) (workload.Outcome, error)
 	TrySecurityGroup(ctx context.Context, vpc string) (workload.Outcome, error)
 	TryNamespace(context.Context) (workload.Outcome, error)
+	ReadNamespace(ctx context.Context, arn string) (workload.Outcome, error)
 	TryTaskDefinition(context.Context, workload.Task) (workload.Outcome, error)
 	TryFrontDoor(ctx context.Context, vpc, listener string, priority int32) (workload.Outcome, error)
 	TryClusterUnseen(context.Context) (workload.Outcome, error)
@@ -28,9 +29,6 @@ type expect string
 const (
 	allowed expect = "allowed"
 	refused expect = "refused"
-	// toLearn is for a question that only AWS answers. Its row reports
-	// what AWS said and never fails the run for it.
-	toLearn expect = "to learn"
 )
 
 // row is one thing tried, and what AWS is expected to answer.
@@ -73,10 +71,8 @@ func (r result) passed() bool {
 		return false
 	case r.expect == allowed:
 		return r.outcome.Allowed()
-	case r.expect == refused:
-		return r.outcome.RefusedOutright()
 	}
-	return true
+	return r.outcome.RefusedOutright()
 }
 
 // tryAll runs every row's trial, one after another, and goes on after one

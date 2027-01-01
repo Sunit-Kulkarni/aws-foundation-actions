@@ -46,7 +46,7 @@ func TestEverythingTheFoundationPublishesIsRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	given, err := a.Read(ctx, s)
-	if want := (Given{Registry: "registry.example.com", Roles: map[string]string{
+	if want := (Given{Registry: "registry.example.com", Namespace: "arn:namespace/ns-1", Roles: map[string]string{
 		"deploy": "arn:deploy", "execution": "arn:execution", "migrate-execution": "arn:migrate-execution", "task": "arn:task",
 	}}); err != nil || !reflect.DeepEqual(given, want) {
 		t.Errorf("given = %+v, %v", given, err)
