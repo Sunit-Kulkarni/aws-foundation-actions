@@ -1,8 +1,10 @@
 package images
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 
@@ -44,4 +46,19 @@ func kept(err error) bool {
 	var answered *Answer
 	return errors.As(err, &answered) && !refused(err) &&
 		(answered.Code == "TAG_INVALID" || strings.Contains(answered.Message, "immutable"))
+}
+
+// read makes an Answer of a response the registry gave in place of the one
+// wanted. Without a reason of the registry's, it is named by its status,
+// and never by whatever else its body held.
+func read(response *http.Response) *Answer {
+	answer := &Answer{Status: response.StatusCode, Code: http.StatusText(response.StatusCode)}
+	var said struct {
+		Errors []struct{ Code, Message string }
+	}
+	content, _ := io.ReadAll(io.LimitReader(response.Body, 1<<16))
+	if json.Unmarshal(content, &said) == nil && len(said.Errors) > 0 && said.Errors[0].Code != "" {
+		answer.Code, answer.Message = said.Errors[0].Code, said.Errors[0].Message
+	}
+	return answer
 }

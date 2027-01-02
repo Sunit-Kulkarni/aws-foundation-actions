@@ -13,8 +13,9 @@ import (
 
 var (
 	// all are the parts of a push that went through.
-	all       = []string{"upload the layer", "upload the config", "tag the image"}
+	all       = []string{"open an upload for the layer", "upload the layer", "open an upload for the config", "upload the config", "tag the image"}
 	denied    = &smithy.GenericAPIError{Code: "AccessDeniedException", Message: "User: arn:aws:sts::1:assumed-role/r/s is not authorized to perform: ecr:Thing on resource: arn:aws:ecr:us-east-2:1:repository/booking/x"}
+	notEmpty  = &smithy.GenericAPIError{Code: "RepositoryNotEmptyException", Message: "The repository cannot be deleted because it still contains images"}
 	missing   = &smithy.GenericAPIError{Code: "RepositoryNotFoundException", Message: "The repository with name 'booking/verify-absent' does not exist"}
 	errBroken = errors.New("the network is down")
 	shut      = &Answer{Status: 403, Code: "DENIED", Message: "User: arn:aws:sts::1:assumed-role/r/s is not authorized to perform: ecr:InitiateLayerUpload on resource: arn:aws:ecr:us-east-2:1:repository/booking/verify-push"}

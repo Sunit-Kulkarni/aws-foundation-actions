@@ -94,9 +94,10 @@ Trials of what the role that pushes an application's images may do in the regist
 | `TryPush` | Pushes a small image to `<name>/verify-push`, which the push creates, then another under the same tag, which must be turned away |
 | `TryPushRelease` | Pushes to `<name>/release/verify-push` |
 | `TryCreate` | Makes `<name>/verify-made-<mark>` by a call, and deletes it |
-| `TrySetPolicy`, `TryDeleteRepository`, `TryDeleteImage` | One call each on `<name>/verify-absent-<mark>`, which isn't there: the mark is drawn at random |
+| `TrySetPolicy` | One call on `<name>/verify-absent-<mark>`, which isn't there: the mark is drawn at random |
+| `TryDeleteRepository`, `TryDeleteImage` | One call each on `<name>/verify-push`, made so that it deletes nothing if allowed |
 
 - **The push leaves the repository and the image.** The role can't delete them. It is the same repository and image every time.
-- **`OCI` pushes through the registry's address,** with the requests any tool that pushes makes. Every request goes through one place, which sends the job's token to the registry's address over TLS and nowhere else, and follows no redirect. A push says which parts the registry took, whatever its end, and every trial counts them.
+- **`OCI` pushes through the registry's address,** with the requests any tool that pushes makes. Every request goes through one place, which sends the job's token to the registry's address over TLS and nowhere else, and follows no redirect. It notes every request that wrote, so a push says what it had written however far it got, and every trial counts that.
 
 Tests use fakes. None of it has run against AWS.

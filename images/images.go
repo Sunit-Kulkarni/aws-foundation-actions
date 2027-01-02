@@ -29,10 +29,10 @@ import (
 
 // The repositories the trials name. Pushed is the one a push creates and
 // leaves. Made starts the name of one a call would make, and Absent of one
-// that isn't there, for the calls that must be refused whether it is or
-// not. Each of those two ends with a mark drawn for the trial, so that
-// neither is ever a repository someone has: a role that is wrongly allowed
-// must change nothing real.
+// that isn't there, for a policy that must not be set. Each of those two
+// ends with a mark drawn for the trial, so that neither is ever a
+// repository someone has: a role that is wrongly allowed must change
+// nothing real.
 const (
 	Pushed = "verify-push"
 	Made   = "verify-made"

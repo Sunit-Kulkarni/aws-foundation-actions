@@ -30,6 +30,8 @@ type registry struct {
 	elsewhere  string
 	redirect   string
 	redirected int
+	// has says the repository has every part that is looked for.
+	has bool
 }
 
 func (r *registry) ServeHTTP(w http.ResponseWriter, request *http.Request) {
@@ -47,6 +49,10 @@ func (r *registry) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 		return
 	}
 	switch {
+	case request.Method == http.MethodHead && r.has:
+		w.WriteHeader(http.StatusOK)
+	case request.Method == http.MethodHead:
+		w.WriteHeader(http.StatusNotFound)
 	case request.URL.Path == "/redirected":
 		r.redirected++
 		w.WriteHeader(http.StatusAccepted)

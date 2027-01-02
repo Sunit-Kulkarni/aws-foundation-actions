@@ -40,10 +40,10 @@ The job's summary gets a table of what was tried, what was expected and what was
 | Step | Passes when |
 | --- | --- |
 | `sign-in` | The sign-in ended as expected, and a job that was let in is the role it asked for |
-| `push` | A small image is pushed to `<application>/verify-push`, through the registry's dual-stack address, and a second image under the same tag is turned away. Under its own name the role is also refused: a push under `<application>/release/`, a repository made by a call, a repository's policy set, a repository deleted, an image deleted |
+| `push` | A small image is pushed to `<application>/verify-push`, through the registry's dual-stack address, and a second image under the same tag is turned away. Under its own name the role is also refused: a push under `<application>/release/`, a repository made by a call, a repository's policy set, and the repository it just pushed to, or an image in it, deleted |
 | `push-refusals` | The same six under another application's name are all refused, the push before anything is uploaded: a push whose parts were taken and whose tag was refused fails the row |
 
-The push is made with the requests every tool that pushes an image makes, not with AWS's client, so that what is tried is what a pipeline does.
+The push is made with the requests every tool that pushes an image makes, not with AWS's client, so that what is tried is what a pipeline does: it looks for each part, uploads what the repository lacks, and tags the image.
 
 The image is pushed with this run's session as its tag, `verify-<run>-<attempt>`. It is the same image every run.
 
@@ -51,13 +51,22 @@ The image is pushed with this run's session as its tag, `verify-<run>-<attempt>`
 
 **One repository, `<application>/verify-push`, with one small image and a tag for each run.** The role can't delete what it pushed, so this check can't either. Someone with wider access deletes the repository when it is no longer wanted; the next run makes it again. A repository takes 1,000 tags for one image, which is that many runs.
 
-Nothing else: the three calls that must be refused name a repository that isn't there, `<application>/verify-absent-<eight characters>`, drawn at random for each call, so a role that is wrongly allowed changes nothing real. A role wrongly allowed to make a repository by a call makes `<application>/verify-made-<eight characters>` and deletes it; if it can't, the run fails and names it.
+Nothing else. A call that must be refused is made so that a role wrongly allowed changes nothing:
+
+| Call | Made on | If it is allowed |
+| --- | --- | --- |
+| Delete a repository | `<application>/verify-push`, without force | AWS says it holds an image, and deletes nothing |
+| Delete an image | `<application>/verify-push`, by a tag no run pushes | Nothing has that tag |
+| Set a policy | `<application>/verify-absent-<eight characters>`, drawn at random | There is no such repository |
+| Make a repository | `<application>/verify-made-<eight characters>`, drawn at random | It is deleted again; if it can't be, the run fails and names it |
 
 ## What a green run doesn't show
 
+- **That a push makes the repository, after the first run.** The repository stays, so a later run pushes to one that is there. Only a run that finds none shows that the push made it: the first, or one after someone deleted it. To show it again, delete `<application>/verify-push` first.
+- **Each request of a push by itself, where a refusal is expected.** A push stops at the first request the registry refuses. A role refused the upload and allowed the tag is reported as refused.
 - **That the repository got the foundation's template.** The role can't read a repository's settings or its policy. The foundation's own check does, and fails on a repository that differs.
 - **That anyone can pull.** Nothing is pulled here.
-- **That the role is refused a real repository's policy.** The calls name a repository that isn't there. A refusal shows that AWS decided the permission before it looked; a role that is allowed is told the repository isn't there, and the row reports that as allowed. That order is AWS's and isn't written down.
+- **That the role is refused a real repository's policy.** An allowed call would replace the policy, so it names a repository that isn't there. A role refused that name and allowed another is not found out: read its policy. A refusal shows that AWS decided the permission before it looked; a role that is allowed is told the repository isn't there, and the row reports that as allowed. That order is AWS's and isn't written down.
 - **That AWS refused the sign-in,** for a run that expects a refusal: see [verify-deploy-role](verify-deploy-role.md#what-a-green-run-doesnt-show).
 
 ## Not known until it runs

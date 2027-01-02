@@ -64,28 +64,32 @@ func TestARepositoryMadeByACall(t *testing.T) {
 	}
 }
 
-// The three calls that must be refused name a repository that isn't there,
-// so that a role which is allowed changes nothing. Being told it isn't
-// there is being allowed.
-func TestCallsOnARepositoryThatIsNotThere(t *testing.T) {
-	for call, try := range map[string]func(Registry) func(context.Context) (workload.Outcome, error){
-		"SetRepositoryPolicy": func(r Registry) func(context.Context) (workload.Outcome, error) { return r.TrySetPolicy },
-		"DeleteRepository":    func(r Registry) func(context.Context) (workload.Outcome, error) { return r.TryDeleteRepository },
-		"BatchDeleteImage":    func(r Registry) func(context.Context) (workload.Outcome, error) { return r.TryDeleteImage },
+// A policy is set on a repository that isn't there, and the two deletes
+// are tried on the repository the push made, in a way that deletes nothing:
+// without force, and by a tag that no run pushes. Being let past and told
+// there is nothing to change is being allowed.
+func TestCallsThatMustBeRefusedChangeNothingIfTheyAreNot(t *testing.T) {
+	for call, test := range map[string]struct {
+		try   func(Registry) func(context.Context) (workload.Outcome, error)
+		names string
+	}{
+		"SetRepositoryPolicy": {func(r Registry) func(context.Context) (workload.Outcome, error) { return r.TrySetPolicy }, "booking/verify-absent-ab12cd34"},
+		"DeleteRepository":    {func(r Registry) func(context.Context) (workload.Outcome, error) { return r.TryDeleteRepository }, "booking/verify-push"},
+		"BatchDeleteImage":    {func(r Registry) func(context.Context) (workload.Outcome, error) { return r.TryDeleteImage }, "booking/verify-push:run-7.never-pushed"},
 	} {
 		r, f := booking(t, map[string]error{call: denied})
-		outcome, err := try(r)(t.Context())
-		if err != nil || !outcome.RefusedOutright() || len(f.calls) != 1 || !strings.HasPrefix(f.calls[0], call+" booking/verify-absent-ab12cd34") {
+		outcome, err := test.try(r)(t.Context())
+		if err != nil || !outcome.RefusedOutright() || !slices.Equal(f.calls, []string{call + " " + test.names}) {
 			t.Errorf("%s refused: %+v, %v, %v", call, outcome, err, f.calls)
 		}
-		for name, answer := range map[string]error{"taken": nil, "looked for": missing} {
+		for name, answer := range map[string]error{"taken": nil, "not there": missing, "not empty": notEmpty} {
 			r, _ = booking(t, map[string]error{call: answer})
-			if outcome, err := try(r)(t.Context()); err != nil || !outcome.Allowed() || outcome.Noted == "" {
+			if outcome, err := test.try(r)(t.Context()); err != nil || !outcome.Allowed() || outcome.Noted == "" {
 				t.Errorf("%s %s: %+v, %v", call, name, outcome, err)
 			}
 		}
 		r, _ = booking(t, map[string]error{call: errBroken})
-		if _, err := try(r)(t.Context()); !errors.Is(err, errBroken) {
+		if _, err := test.try(r)(t.Context()); !errors.Is(err, errBroken) {
 			t.Errorf("%s failed: %v", call, err)
 		}
 	}

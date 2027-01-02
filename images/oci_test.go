@@ -9,18 +9,22 @@ import (
 	"testing"
 )
 
-// A push opens an upload for the layer and for the config, sends each to
-// where the registry said with its digest, and then the manifest that
-// names both, under the tag.
+// A push looks for the layer and for the config, opens an upload for each
+// that the repository lacks, sends it to where the registry said with its
+// digest, and then the manifest that names both, under the tag.
 func TestAPushUploadsTheLayerTheConfigAndTheManifest(t *testing.T) {
 	r := &registry{}
 	image := small("")
 	sent, err := serve(t, r).Push(t.Context(), "booking/verify-push", "run-7", image)
-	if err != nil || !slices.Equal(sent, []string{"upload the layer", "upload the config", "tag the image"}) {
+	if err != nil || !slices.Equal(sent, all) {
 		t.Fatalf("Push() = %v, %v", sent, err)
 	}
-	const uploads = "/v2/booking/verify-push/blobs/uploads/"
-	want := []string{"POST " + uploads, "PUT " + uploads + "upload-1", "POST " + uploads, "PUT " + uploads + "upload-1", "PUT /v2/booking/verify-push/manifests/run-7"}
+	const blobs, uploads = "/v2/booking/verify-push/blobs/", "/v2/booking/verify-push/blobs/uploads/"
+	want := []string{
+		"HEAD " + blobs + digest(image.Layer), "POST " + uploads, "PUT " + uploads + "upload-1",
+		"HEAD " + blobs + digest(image.Config), "POST " + uploads, "PUT " + uploads + "upload-1",
+		"PUT /v2/booking/verify-push/manifests/run-7",
+	}
 	if !slices.Equal(r.requests, want) {
 		t.Errorf("requests %v, want %v", r.requests, want)
 	}
@@ -42,6 +46,25 @@ func TestAPushUploadsTheLayerTheConfigAndTheManifest(t *testing.T) {
 	}
 	if manifest.MediaType != manifestType || manifest.Config.Digest != digest(image.Config) || len(manifest.Layers) != 1 || manifest.Layers[0].Digest != digest(image.Layer) || manifest.Layers[0].Size != len(image.Layer) {
 		t.Errorf("the manifest is %+v", manifest)
+	}
+}
+
+// What a push wrote is every request that wrote, as far as it got: a part
+// the repository has is not sent again, and an upload that was opened and
+// then refused was still opened.
+func TestAPushSaysWhatItWrote(t *testing.T) {
+	r := &registry{has: true}
+	if sent, err := serve(t, r).Push(t.Context(), "x/y", "run-7", small("")); err != nil || !slices.Equal(sent, all[4:]) || len(r.requests) != 3 {
+		t.Errorf("parts that are there: sent %v, %v, after %v", sent, err, r.requests)
+	}
+	r = &registry{deny: map[string]string{"PUT /v2/x/y/blobs/uploads/upload-1": "no"}}
+	if sent, err := serve(t, r).Push(t.Context(), "x/y", "run-7", small("")); !refused(err) || !slices.Equal(sent, all[:1]) {
+		t.Errorf("an upload opened and refused: sent %v, %v", sent, err)
+	}
+	// A look that is refused is a refusal with nothing written.
+	r = &registry{deny: map[string]string{"HEAD /v2/x/y/blobs/" + digest(small("").Layer): ""}}
+	if sent, err := serve(t, r).Push(t.Context(), "x/y", "run-7", small("")); !refused(err) || len(sent) != 0 || len(r.requests) != 1 {
+		t.Errorf("a look refused: sent %v, %v, after %v", sent, err, r.requests)
 	}
 }
 
@@ -69,14 +92,14 @@ func TestTheRegistrysAnswerIsRead(t *testing.T) {
 	if want := "the registry answered 403 DENIED: not allowed ecr:InitiateLayerUpload on arn:aws:ecr:us-east-2:1:repository/x/y"; err.Error() != want {
 		t.Errorf("the error is %q, want %q", err, want)
 	}
-	if len(r.requests) != 1 {
+	if len(r.requests) != 2 {
 		t.Errorf("it went on after a refusal: %v", r.requests)
 	}
 	// An answer that is no JSON is still a refusal by its status, and is
 	// named by the status and not by its body.
 	r = &registry{deny: map[string]string{"PUT /v2/x/y/manifests/run-7": "no"}}
 	sent, err := serve(t, r).Push(t.Context(), "x/y", "run-7", small(""))
-	if !refused(err) || !slices.Equal(sent, []string{"upload the layer", "upload the config"}) || err.Error() != "the registry answered 403 Forbidden" {
+	if !refused(err) || !slices.Equal(sent, all[:4]) || err.Error() != "the registry answered 403 Forbidden" {
 		t.Errorf("a bare 403 at the tag: %v, after %v", err, sent)
 	}
 	if !kept(taken) || refused(taken) || kept(shut) || refused(errBroken) || kept(errBroken) || !refused(denied) {
@@ -92,7 +115,7 @@ func TestNothingIsSentToAnotherAddress(t *testing.T) {
 		o := serve(t, r)
 		r.elsewhere = strings.ReplaceAll(elsewhere, "%s", o.Address)
 		sent, err := o.Push(t.Context(), "x/y", "run-7", small(""))
-		if err == nil || !strings.Contains(err.Error(), "another address") || len(r.requests) != 1 || len(sent) != 0 {
+		if err == nil || !strings.Contains(err.Error(), "another address") || len(r.requests) != 2 || !slices.Equal(sent, all[:1]) {
 			t.Errorf("%s: got %v after %v, sent %v", r.elsewhere, err, r.requests, sent)
 		}
 	}
@@ -104,7 +127,7 @@ func TestARedirectIsNotFollowed(t *testing.T) {
 	r := &registry{redirect: "/redirected"}
 	_, err := serve(t, r).Push(t.Context(), "x/y", "run-7", small(""))
 	var answer *Answer
-	if !errors.As(err, &answer) || answer.Status != http.StatusTemporaryRedirect || refused(err) || r.redirected != 0 || len(r.requests) != 1 {
+	if !errors.As(err, &answer) || answer.Status != http.StatusTemporaryRedirect || refused(err) || r.redirected != 0 || len(r.requests) != 2 {
 		t.Errorf("got %v after %v, and %d requests followed", err, r.requests, r.redirected)
 	}
 }

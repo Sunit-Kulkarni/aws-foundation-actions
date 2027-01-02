@@ -3,10 +3,8 @@ package images
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"time"
@@ -25,9 +23,11 @@ type Tokens interface {
 // would be another thing: whether the registry creates a repository for it
 // isn't written down, and it isn't what a pipeline does.
 //
-// The job's token goes to the registry and nowhere else. That is kept in
-// one place, send, which every request goes through: it sends nothing to
-// another address, and follows no redirect.
+// Two things are kept in one place, send, which every request goes
+// through. The job's token goes to the registry and nowhere else: nothing
+// is sent to another address, and no redirect is followed. And every
+// request that wrote is noted, so that a push stopped part-way says what
+// it had written.
 type OCI struct {
 	// Address is the registry's, such as its dual-stack one, with no scheme.
 	Address string
@@ -39,9 +39,9 @@ type OCI struct {
 // patience is how long one request may take.
 const patience = time.Minute
 
-// Push implements Pusher: it signs in, uploads the layer and the config,
-// and then the manifest under the tag. It returns the parts the registry
-// took.
+// Push implements Pusher: it signs in, sends the layer and the config if
+// the repository doesn't have them, and then the manifest under the tag.
+// It returns every request that wrote, in order, as far as it got.
 func (o OCI) Push(ctx context.Context, repository, tag string, image Image) ([]string, error) {
 	token, err := o.Tokens.GetAuthorizationToken(ctx, &ecr.GetAuthorizationTokenInput{})
 	if err != nil {
@@ -50,29 +50,40 @@ func (o OCI) Push(ctx context.Context, repository, tag string, image Image) ([]s
 	if len(token.AuthorizationData) == 0 {
 		return nil, errors.New("AWS gave no token for the registry")
 	}
-	pass := "Basic " + aws.ToString(token.AuthorizationData[0].AuthorizationToken)
+	p := &pushing{OCI: o, pass: "Basic " + aws.ToString(token.AuthorizationData[0].AuthorizationToken)}
 	base := "https://" + o.Address + "/v2/" + repository
-	var sent []string
 	for _, part := range []struct {
 		what string
 		blob []byte
-	}{{"upload the layer", image.Layer}, {"upload the config", image.Config}} {
-		if err := o.upload(ctx, pass, base+"/blobs/uploads/", part.blob); err != nil {
-			return sent, err
+	}{{"the layer", image.Layer}, {"the config", image.Config}} {
+		if err := p.upload(ctx, base, part.what, part.blob); err != nil {
+			return p.took, err
 		}
-		sent = append(sent, part.what)
 	}
-	if _, err = o.send(ctx, pass, http.MethodPut, base+"/manifests/"+tag, manifestType, image.manifest(), http.StatusCreated); err != nil {
-		return sent, err
-	}
-	return append(sent, "tag the image"), nil
+	_, err = p.send(ctx, "tag the image", http.MethodPut, base+"/manifests/"+tag, manifestType, image.manifest(), http.StatusCreated)
+	return p.took, err
 }
 
-// upload sends one part of an image: it opens an upload, and sends the
-// whole part to where the registry says, which it may give from the
-// address that was asked.
-func (o OCI) upload(ctx context.Context, pass, uploads string, blob []byte) error {
-	opened, err := o.send(ctx, pass, http.MethodPost, uploads, "", nil, http.StatusAccepted)
+// pushing is one push: the job's token, and each request of it that the
+// registry took and that wrote something.
+type pushing struct {
+	OCI
+	pass string
+	took []string
+}
+
+// upload sends one part of an image, unless the repository has it: any
+// tool that pushes looks first. It opens an upload, and sends the whole
+// part to where the registry says, which it may give from the address that
+// was asked.
+func (p *pushing) upload(ctx context.Context, base, what string, blob []byte) error {
+	_, err := p.send(ctx, "", http.MethodHead, base+"/blobs/"+digest(blob), "", nil, http.StatusOK)
+	var answered *Answer
+	if err == nil || !errors.As(err, &answered) || answered.Status != http.StatusNotFound {
+		return err
+	}
+	uploads := base + "/blobs/uploads/"
+	opened, err := p.send(ctx, "open an upload for "+what, http.MethodPost, uploads, "", nil, http.StatusAccepted)
 	if err != nil {
 		return err
 	}
@@ -86,7 +97,7 @@ func (o OCI) upload(ctx context.Context, pass, uploads string, blob []byte) erro
 	query := to.Query()
 	query.Set("digest", digest(blob))
 	to.RawQuery = query.Encode()
-	_, err = o.send(ctx, pass, http.MethodPut, to.String(), "application/octet-stream", blob, http.StatusCreated)
+	_, err = p.send(ctx, "upload "+what, http.MethodPut, to.String(), "application/octet-stream", blob, http.StatusCreated)
 	return err
 }
 
@@ -94,19 +105,23 @@ func (o OCI) upload(ctx context.Context, pass, uploads string, blob []byte) erro
 // headers if its status is the one wanted. Any other status is an Answer,
 // a redirect among them: none is followed, since Go would send the token
 // along before anything here saw where it led.
-func (o OCI) send(ctx context.Context, pass, method, to, contentType string, body []byte, want int) (http.Header, error) {
+//
+// wrote names a request that writes, and is noted once the registry took
+// it. Every request goes through here, so what a push wrote is whatever
+// was noted, however far the push got.
+func (p *pushing) send(ctx context.Context, wrote, method, to, contentType string, body []byte, want int) (http.Header, error) {
 	request, err := http.NewRequestWithContext(ctx, method, to, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
-	if request.URL.Scheme != "https" || request.URL.Host != o.Address {
+	if request.URL.Scheme != "https" || request.URL.Host != p.Address {
 		return nil, errors.New("the registry asked for a request to another address, which wasn't sent: it would carry the job's token")
 	}
-	request.Header.Set("Authorization", pass)
+	request.Header.Set("Authorization", p.pass)
 	if contentType != "" {
 		request.Header.Set("Content-Type", contentType)
 	}
-	client := http.Client{Transport: o.Transport, Timeout: patience, CheckRedirect: func(*http.Request, []*http.Request) error {
+	client := http.Client{Transport: p.Transport, Timeout: patience, CheckRedirect: func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
 	}}
 	response, err := client.Do(request)
@@ -120,23 +135,11 @@ func (o OCI) send(ctx context.Context, pass, method, to, contentType string, bod
 		return nil, fmt.Errorf("reach the registry: %w", err)
 	}
 	defer func() { _ = response.Body.Close() }()
-	if response.StatusCode == want {
-		return response.Header, nil
+	if response.StatusCode != want {
+		return nil, read(response)
 	}
-	return nil, read(response)
-}
-
-// read makes an Answer of a response the registry gave in place of the one
-// wanted. Without a reason of the registry's, it is named by its status,
-// and never by whatever else its body held.
-func read(response *http.Response) *Answer {
-	answer := &Answer{Status: response.StatusCode, Code: http.StatusText(response.StatusCode)}
-	var said struct {
-		Errors []struct{ Code, Message string }
+	if wrote != "" {
+		p.took = append(p.took, wrote)
 	}
-	content, _ := io.ReadAll(io.LimitReader(response.Body, 1<<16))
-	if json.Unmarshal(content, &said) == nil && len(said.Errors) > 0 && said.Errors[0].Code != "" {
-		answer.Code, answer.Message = said.Errors[0].Code, said.Errors[0].Message
-	}
-	return answer
+	return response.Header, nil
 }

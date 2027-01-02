@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ecr"
@@ -37,11 +38,17 @@ func (r Registry) TryCreate(ctx context.Context) (workload.Outcome, error) {
 }
 
 // TrySetPolicy sets the policy of a repository of the application's that
-// isn't there. A repository's policy says who pulls, so a role that pushes
-// must be refused: and is, before AWS looks for the repository. A role
-// that is allowed is told the repository isn't there, and nothing changes.
+// isn't there, under a name drawn for the trial. A repository's policy
+// says who pulls, so a role that pushes must be refused: and is, before
+// AWS looks for the repository. A role that is allowed is told the
+// repository isn't there, and nothing changes. On a repository that is
+// there, an allowed call would replace the policy, so none is tried.
 func (r Registry) TrySetPolicy(ctx context.Context) (workload.Outcome, error) {
-	return r.absent(ctx, "set the repository's policy", func(ctx context.Context, repository string) error {
+	repository, err := r.marked(Absent)
+	if err != nil {
+		return workload.Outcome{}, err
+	}
+	return probe(ctx, repository, "set the repository's policy", func(ctx context.Context) error {
 		_, err := r.ECR.SetRepositoryPolicy(ctx, &ecr.SetRepositoryPolicyInput{RepositoryName: &repository, PolicyText: aws.String(nobody)})
 		return err
 	})
@@ -51,45 +58,56 @@ func (r Registry) TrySetPolicy(ctx context.Context) (workload.Outcome, error) {
 // be refused and names a repository that isn't there.
 const nobody = `{"Version":"2012-10-17","Statement":[{"Sid":"ATrialThatLetsNobodyIn","Effect":"Deny","Principal":"*","Action":"ecr:BatchGetImage"}]}`
 
-// TryDeleteRepository deletes a repository of the application's that isn't
-// there, as TrySetPolicy sets a policy.
+// TryDeleteRepository deletes the repository that TryPush pushed to,
+// without force. A role that is allowed is told the repository holds an
+// image, and nothing is deleted: so the real repository is what is tried.
 func (r Registry) TryDeleteRepository(ctx context.Context) (workload.Outcome, error) {
-	return r.absent(ctx, "delete the repository", func(ctx context.Context, repository string) error {
+	repository, err := r.App.Repository(Pushed)
+	if err != nil {
+		return workload.Outcome{}, err
+	}
+	return probe(ctx, repository, "delete the repository", func(ctx context.Context) error {
 		_, err := r.ECR.DeleteRepository(ctx, &ecr.DeleteRepositoryInput{RepositoryName: &repository})
 		return err
 	})
 }
 
-// TryDeleteImage deletes an image of a repository of the application's
-// that isn't there, as TrySetPolicy sets a policy.
+// TryDeleteImage deletes an image of the repository that TryPush pushed
+// to, by a tag that no run pushes. A role that is allowed deletes nothing.
 func (r Registry) TryDeleteImage(ctx context.Context) (workload.Outcome, error) {
-	return r.absent(ctx, "delete an image", func(ctx context.Context, repository string) error {
+	repository, err := r.App.Repository(Pushed)
+	if err != nil {
+		return workload.Outcome{}, err
+	}
+	return probe(ctx, repository, "delete an image", func(ctx context.Context) error {
 		_, err := r.ECR.BatchDeleteImage(ctx, &ecr.BatchDeleteImageInput{
-			RepositoryName: &repository, ImageIds: []ecrtypes.ImageIdentifier{{ImageTag: aws.String(r.Tag)}},
+			RepositoryName: &repository, ImageIds: []ecrtypes.ImageIdentifier{{ImageTag: aws.String(r.Tag + NeverPushed)}},
 		})
 		return err
 	})
 }
 
-// absent makes one call that names a repository which isn't there. A
-// refusal is the answer wanted. Being told that the repository isn't there
-// means AWS allowed the call and went to look, so that is reported as
-// allowed.
-func (r Registry) absent(ctx context.Context, what string, call func(context.Context, string) error) (workload.Outcome, error) {
-	repository, err := r.marked(Absent)
-	if err != nil {
-		return workload.Outcome{}, err
-	}
+// NeverPushed ends the tag that TryDeleteImage names: this run's, and this.
+const NeverPushed = ".never-pushed"
+
+// past are AWS's answers to a call that it allowed and then couldn't make:
+// the repository isn't there, or holds images.
+var past = []string{"RepositoryNotFoundException", "RepositoryNotEmptyException"}
+
+// probe makes one call that must be refused, and that changes nothing if
+// it isn't. A refusal is the answer wanted. An answer of past means AWS
+// allowed the call and went to look, so that is reported as allowed.
+func probe(ctx context.Context, repository, what string, call func(context.Context) error) (workload.Outcome, error) {
 	outcome := workload.Outcome{Thing: "repository " + repository}
-	err = call(ctx, repository)
+	err := call(ctx)
 	var answered smithy.APIError
 	switch {
 	case workload.Refused(err):
 		outcome.Refused = what + ": " + workload.Reason(err)
 	case err == nil:
 		outcome.Noted = "AWS took the call"
-	case errors.As(err, &answered) && answered.ErrorCode() == "RepositoryNotFoundException":
-		outcome.Noted = "AWS looked for the repository, which isn't there, so the role was let past"
+	case errors.As(err, &answered) && slices.Contains(past, answered.ErrorCode()):
+		outcome.Noted = "AWS let the call past, and then found nothing it could change"
 	default:
 		return outcome, fmt.Errorf("%s: %s: %w", outcome.Thing, what, err)
 	}
