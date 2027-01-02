@@ -26,10 +26,13 @@ type pushing struct {
 // a redirect among them: none is followed, since Go would send the token
 // along before anything here saw where it led.
 //
-// wrote names a request that writes, and is noted once the registry took
-// it. Every request goes through here, so what a push wrote is whatever
-// was noted, however far the push got.
-func (p *pushing) send(ctx context.Context, wrote, method, to, contentType string, body []byte, want int) (http.Header, error) {
+// what names the request. Every request goes through here, so two more
+// things are decided here and nowhere else. A request that writes is noted
+// once the registry took it, so that what a push wrote is whatever was
+// noted, however far it got. And an Answer says which request it was to,
+// so that a caller knows what the registry turned away and not only that
+// it turned something away.
+func (p *pushing) send(ctx context.Context, what, method, to, contentType string, body []byte, want int) (http.Header, error) {
 	request, err := http.NewRequestWithContext(ctx, method, to, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
@@ -57,10 +60,10 @@ func (p *pushing) send(ctx context.Context, wrote, method, to, contentType strin
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != want {
-		return nil, read(response)
+		return nil, read(what, response)
 	}
-	if wrote != "" {
-		p.took = append(p.took, wrote)
+	if method != http.MethodHead {
+		p.took = append(p.took, what)
 	}
 	return response.Header, nil
 }

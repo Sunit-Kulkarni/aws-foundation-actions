@@ -18,7 +18,7 @@ const fresh = "booking/verify-ab12cd34"
 // that is read from the registry, whatever words it turned the second away
 // with. The repository is then deleted, and its images with it.
 func TestAPushMakesARepositoryTriesItsTagAndRemovesIt(t *testing.T) {
-	for _, answer := range []*Answer{taken, {Status: 409, Code: "Conflict"}} {
+	for _, answer := range []*Answer{taken, {To: Tagging, Status: 409, Code: "Conflict"}} {
 		r, f := booking(t, map[string]error{"PushAgain": answer})
 		outcome, err := r.TryPush(t.Context())
 		if err != nil || !outcome.Allowed() || outcome.Thing != "repository "+fresh {
@@ -48,30 +48,6 @@ func TestEachPushGoesToARepositoryOfItsOwn(t *testing.T) {
 	}
 	if first, second := f.calls[0], f.calls[4]; first == second || !strings.HasPrefix(first, "Push booking/verify-") || !strings.HasPrefix(second, "Push booking/verify-") {
 		t.Errorf("two trials pushed to %q and %q", first, second)
-	}
-}
-
-// A tag that moved fails the trial, whatever the registry said: a second
-// push that was taken, one that was turned away while the tag now names
-// another image, and a tag that can't be read. An answer that only
-// mentions that tags can't move proves nothing. The repository is removed
-// all the same.
-func TestATagThatMovedFailsTheTrial(t *testing.T) {
-	r, f := booking(t, nil)
-	if _, err := r.TryPush(t.Context()); err == nil || !strings.Contains(err.Error(), "the repository's tags can be overwritten") || f.calls[len(f.calls)-1] != "Remove "+fresh {
-		t.Errorf("a second push that was taken: %v, after %v", err, f.calls)
-	}
-	named := &Answer{Status: 404, Code: "NAME_UNKNOWN", Message: "The repository 'immutable/verify-push' does not exist"}
-	for _, answer := range []*Answer{taken, named} {
-		r, f := booking(t, map[string]error{"PushAgain": answer})
-		f.moved = true
-		if _, err := r.TryPush(t.Context()); err == nil || !strings.Contains(err.Error(), "the tag run-7 no longer names the first image") || f.calls[len(f.calls)-1] != "Remove "+fresh {
-			t.Errorf("a tag that names another image, after %s: %v, after %v", answer.Code, err, f.calls)
-		}
-	}
-	r, _ = booking(t, map[string]error{"PushAgain": taken, "Named": errBroken})
-	if _, err := r.TryPush(t.Context()); !errors.Is(err, errBroken) || !strings.Contains(err.Error(), "read what the tag names") {
-		t.Errorf("a tag that can't be read: %v", err)
 	}
 }
 

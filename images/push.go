@@ -18,10 +18,12 @@ const another = " Another image, for a tag that is taken."
 // deletes the repository, which a role that pushes may do for a repository
 // named as the check's and for no other.
 //
-// Whether the tag was kept is read from the registry and not from how it
-// worded its answer: after the second push, the tag must still name the
-// first image. A registry that takes the second push, or a tag that names
-// anything else, is a failure, not an answer.
+// That the tag was kept takes two facts, and neither is how the registry
+// worded its answer. The registry must have turned away the request that
+// tags, as wrong in itself: a second push that stopped earlier, or was
+// throttled, never asked. And afterwards the tag must still name the first
+// image, which is read from the registry. Anything else is a failure, not
+// an answer.
 func (r Registry) TryPush(ctx context.Context) (workload.Outcome, error) {
 	repository, err := r.marked(Check)
 	if err != nil {
@@ -49,13 +51,13 @@ func (r Registry) pushTwice(ctx context.Context, repository string, outcome *wor
 		return err
 	}
 	sent, err = r.Pusher.Push(ctx, repository, r.Tag, small(another))
-	var answered *Answer
-	if err == nil || refused(err) || !errors.As(err, &answered) {
+	if !kept(err) {
 		if err == nil {
 			err = errors.New("the registry took it: the repository's tags can be overwritten")
 		}
 		return settle(outcome, "push a second image under the same tag", sent, err)
 	}
+	turned := workload.Reason(err)
 	named, err := r.Pusher.Named(ctx, repository, r.Tag)
 	switch {
 	case err != nil:
@@ -64,7 +66,7 @@ func (r Registry) pushTwice(ctx context.Context, repository string, outcome *wor
 		return fmt.Errorf("%s: after a second push the tag %s no longer names the first image", outcome.Thing, r.Tag)
 	}
 	outcome.Noted = "the push made the repository; a second image under the same tag was turned away with " +
-		workload.Reason(answered) + ", and the tag still names the first"
+		turned + ", and the tag still names the first"
 	return nil
 }
 

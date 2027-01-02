@@ -62,7 +62,7 @@ func (o OCI) Push(ctx context.Context, repository, tag string, image Image) ([]s
 			return p.took, err
 		}
 	}
-	_, err = p.send(ctx, "tag the image", http.MethodPut, base+"/manifests/"+tag, manifestType, image.manifest(), http.StatusCreated)
+	_, err = p.send(ctx, Tagging, http.MethodPut, base+"/manifests/"+tag, manifestType, image.manifest(), http.StatusCreated)
 	return p.took, err
 }
 
@@ -72,7 +72,7 @@ func (o OCI) Named(ctx context.Context, repository, tag string) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	answer, err := p.send(ctx, "", http.MethodHead, "https://"+o.Address+"/v2/"+repository+"/manifests/"+tag, "", nil, http.StatusOK)
+	answer, err := p.send(ctx, "read the tag", http.MethodHead, "https://"+o.Address+"/v2/"+repository+"/manifests/"+tag, "", nil, http.StatusOK)
 	if err != nil {
 		return "", err
 	}
@@ -84,7 +84,7 @@ func (o OCI) Named(ctx context.Context, repository, tag string) (string, error) 
 // part to where the registry says, which it may give from the address that
 // was asked.
 func (p *pushing) upload(ctx context.Context, base, what string, blob []byte) error {
-	_, err := p.send(ctx, "", http.MethodHead, base+"/blobs/"+digest(blob), "", nil, http.StatusOK)
+	_, err := p.send(ctx, "look for "+what, http.MethodHead, base+"/blobs/"+digest(blob), "", nil, http.StatusOK)
 	var answered *Answer
 	if err == nil || !errors.As(err, &answered) || answered.Status != http.StatusNotFound {
 		return err

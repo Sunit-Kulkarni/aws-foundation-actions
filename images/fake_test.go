@@ -18,7 +18,7 @@ var (
 	missing   = &smithy.GenericAPIError{Code: "RepositoryNotFoundException", Message: "The repository with name 'booking/verify-absent' does not exist"}
 	errBroken = errors.New("the network is down")
 	shut      = &Answer{Status: 403, Code: "DENIED", Message: "User: arn:aws:sts::1:assumed-role/r/s is not authorized to perform: ecr:InitiateLayerUpload on resource: arn:aws:ecr:us-east-2:1:repository/booking/verify-push"}
-	taken     = &Answer{Status: 400, Code: "TAG_INVALID", Message: "The image tag 'run-7' already exists in the 'booking/verify-push' repository and cannot be overwritten because the repository is immutable."}
+	taken     = &Answer{To: Tagging, Status: 400, Code: "TAG_INVALID", Message: "The image tag 'run-7' already exists in the 'booking/verify-push' repository and cannot be overwritten because the repository is immutable."}
 )
 
 // fake stands in for AWS and the registry: it notes each call, and answers

@@ -97,7 +97,7 @@ func TestTheRegistrysAnswerIsRead(t *testing.T) {
 	r := &registry{deny: map[string]string{"POST /v2/x/y/blobs/uploads/": denial}}
 	_, err := serve(t, r).Push(t.Context(), "x/y", "run-7", small(""))
 	var answer *Answer
-	if !errors.As(err, &answer) || answer.Status != 403 || answer.Code != "DENIED" || !refused(err) {
+	if !errors.As(err, &answer) || answer.To != "open an upload for the layer" || answer.Status != 403 || answer.Code != "DENIED" || !refused(err) {
 		t.Fatalf("a denial: %v", err)
 	}
 	if want := "the registry answered 403 DENIED: not allowed ecr:InitiateLayerUpload on arn:aws:ecr:us-east-2:1:repository/x/y"; err.Error() != want {
@@ -113,7 +113,10 @@ func TestTheRegistrysAnswerIsRead(t *testing.T) {
 	if !refused(err) || !slices.Equal(sent, all[:4]) || err.Error() != "the registry answered 403 Forbidden" {
 		t.Errorf("a bare 403 at the tag: %v, after %v", err, sent)
 	}
-	if refused(taken) || !refused(shut) || refused(errBroken) || !refused(denied) {
+	if !errors.As(err, &answer) || answer.To != Tagging || kept(err) {
+		t.Errorf("a refusal at the tag is an answer to %q, and kept: %v", answer.To, kept(err))
+	}
+	if refused(taken) || !kept(taken) || !refused(shut) || kept(shut) || refused(errBroken) || kept(errBroken) || !refused(denied) {
 		t.Error("the answers aren't told apart")
 	}
 }
