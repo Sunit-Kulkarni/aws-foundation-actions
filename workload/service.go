@@ -21,8 +21,8 @@ const (
 )
 
 // serviceLooks is how often a service that is being deleted, or a
-// namespace that a service was just put in, is looked at again, at five
-// seconds a look.
+// namespace that a service was just put in, is looked at again after the
+// first look, at five seconds a look: half a minute in all.
 const serviceLooks = 6
 
 // TryService makes a service of the application's in its cluster, with no
@@ -122,7 +122,8 @@ func (w Workload) servicesIn(ctx context.Context, namespace string) (int32, erro
 		if got.Namespace != nil {
 			count = aws.ToInt32(got.Namespace.ServiceCount)
 		}
-		if count > 0 || look == serviceLooks-1 {
+		// The first look is at once, so serviceLooks more make half a minute.
+		if count > 0 || look == serviceLooks {
 			return count, nil
 		}
 		if err := w.pause(ctx, 5*time.Second); err != nil {

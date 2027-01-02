@@ -1,9 +1,11 @@
 package workload
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ecs"
@@ -60,9 +62,11 @@ func TestAServiceWithServiceConnect(t *testing.T) {
 // minute of looks. A plain service names no namespace and reads none.
 func TestAServiceThatCloudMapNeverCounts(t *testing.T) {
 	w, f := booking(t)
+	var waited time.Duration
+	w.Pause = func(_ context.Context, d time.Duration) error { waited += d; return nil }
 	outcome, err := w.TryService(t.Context(), migration, ownNamespace)
-	if err != nil || outcome.Noted != "the namespace then held 0 of Cloud Map's services" || f.namespaceLooks != serviceLooks {
-		t.Errorf("outcome %+v, %v, after %d looks", outcome, err, f.namespaceLooks)
+	if err != nil || outcome.Noted != "the namespace then held 0 of Cloud Map's services" || f.namespaceLooks != 7 || waited != 30*time.Second {
+		t.Errorf("outcome %+v, %v, after %d looks and %s", outcome, err, f.namespaceLooks, waited)
 	}
 	w, f = booking(t)
 	outcome, err = w.TryService(t.Context(), migration, "")
