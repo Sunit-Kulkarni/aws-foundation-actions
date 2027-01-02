@@ -9,6 +9,12 @@
 //	verify-deploy-role refusals   # try the same under another application's name: each must be refused
 //	verify-deploy-role tasks      # run two tasks: one that must be handed its password, one that must not start
 //
+// Two more steps are for the role the pipeline pushes its images with, in
+// the account that holds them. There DEPLOY_ROLE is that role's ARN:
+//
+//	verify-deploy-role push            # push an image, which must create its repository, and try what the role must be refused
+//	verify-deploy-role push-refusals   # try the same under another application's name: each must be refused
+//
 // It reads its inputs from the environment:
 //
 //	APPLICATION      the application's name
@@ -58,8 +64,14 @@ func run(ctx context.Context, args []string, runner *gha.Runner, connect func(co
 		return check(ctx, runner, connect, true)
 	case "tasks":
 		return tasks(ctx, runner, connect)
+	case "push":
+		return push(ctx, runner, connect, false)
+	case "push-refusals":
+		return push(ctx, runner, connect, true)
 	}
 	return usage()
 }
 
-func usage() error { return fmt.Errorf("usage: verify-deploy-role sign-in|own|refusals|tasks") }
+func usage() error {
+	return fmt.Errorf("usage: verify-deploy-role sign-in|own|refusals|tasks|push|push-refusals")
+}

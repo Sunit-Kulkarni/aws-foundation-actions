@@ -1,6 +1,6 @@
 # Packages
 
-Four Go packages for writing a pipeline's command. This page says what each is for; `go doc` has the rest.
+Five Go packages for writing a pipeline's command. This page says what each is for; `go doc` has the rest.
 
 ```bash
 go doc -all ./contract
@@ -24,6 +24,8 @@ role := app.Role(contract.ExecutionRole)   // aws-foundation-app-booking-executi
 | A task definition's family, a target group | `<name>-<part>` |
 | A log group | `/<name>/<part>` |
 | A secret, an image repository | `<name>/<part>` |
+| A released image's repository | `<name>/release/<part>` |
+| The registry's address | `<account>.dkr-ecr.<region>.on.aws`, from `RegistryAddress` |
 | A security group, a listener rule | Tagged `application` = `<name>` when made |
 | Its Cloud Map namespace | Made by the foundation, which publishes its ARN. An application can't make one |
 | The foundation's roles | `aws-foundation-app-<name>-<role>` |
@@ -82,3 +84,19 @@ Trials of what an application's role may do. Each makes one of the application's
 - **`RunOnce` also says what became of the task:** whether it started, its exit code, why it stopped, and what it printed.
 
 Tests use fakes. Against AWS, the cluster, a log group, a secret, a security group, a task definition and a target group with its rule have been made and removed; a task run once has not.
+
+## images
+
+Trials of what the role that pushes an application's images may do in the registry. Each reports the registry's answer as a `workload.Outcome`.
+
+| Trial | Does |
+| --- | --- |
+| `TryPush` | Pushes a small image to `<name>/verify-<mark>`, which the push has to make, then another under the same tag, which must be turned away, reads that the tag still names the first, and deletes the repository |
+| `TryPushRelease` | Pushes to `<name>/release/verify-push` |
+| `TryCreate` | Makes `<name>/verify-made-<mark>` by a call, and deletes it |
+| `TrySetPolicy`, `TryDeleteRepository`, `TryDeleteImage` | One call each on `<name>/absent-<mark>`, which isn't there and isn't the check's |
+
+- **A trial leaves nothing behind,** as the workload package's don't. The role may delete a repository named `<name>/verify-…`, which is what the marks start with.
+- **`OCI` pushes through the registry's address,** with the requests any tool that pushes makes. Every request goes through one place, which sends the job's token to the registry's address over TLS and nowhere else, and follows no redirect. It notes every request that wrote, so a push says what it had written however far it got, and every trial counts that.
+
+Tests use fakes. None of it has run against AWS.

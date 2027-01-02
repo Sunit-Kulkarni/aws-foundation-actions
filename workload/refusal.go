@@ -40,13 +40,16 @@ const maxReason = 200
 // encoded message, an ID and a link to the console. None of that is kept.
 // A message that doesn't name an action and a resource is kept up to its
 // first sentence, and only if it names no user, role or ARN: otherwise the
-// code stands alone.
+// code stands alone, as it does for an answer with no message.
 func Reason(err error) string {
 	var answered smithy.APIError
 	if !errors.As(err, &answered) {
 		return ""
 	}
 	message := answered.ErrorMessage()
+	if message == "" {
+		return answered.ErrorCode()
+	}
 	if found := notAllowed.FindStringSubmatch(message); found != nil {
 		return answered.ErrorCode() + ": not allowed " + found[1] + " on " + found[2]
 	}

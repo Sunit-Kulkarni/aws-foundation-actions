@@ -34,3 +34,16 @@ jobs:
       environment: self-test
       region: us-east-2
       expect-sign-in: none
+
+  # The same for the role that pushes images.
+  self-test-push:
+    name: Verify push role, without AWS
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/verify-push-role.yml
+    with:
+      runner: ${{ vars.RUNNER || 'ubuntu-26.04-arm' }}
+      application: booking
+      region: us-east-2
+      expect-sign-in: none

@@ -81,3 +81,10 @@ func TestAReasonKeepsTheActionAndTheResourceAndNoMore(t *testing.T) {
 		}
 	}
 }
+
+// An answer with a code and no message is its code, with nothing after it.
+func TestAReasonWithNoMessageIsItsCode(t *testing.T) {
+	if got := Reason(&smithy.GenericAPIError{Code: "AccessDenied"}); got != "AccessDenied" {
+		t.Errorf("Reason() = %q", got)
+	}
+}

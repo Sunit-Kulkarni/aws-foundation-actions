@@ -6,3 +6,6 @@ paths:
   .github/workflows/verify-deploy-role.yml:
     ignore:
       - 'property "workflow_(repository|sha)" is not defined'
+  .github/workflows/verify-push-role.yml:
+    ignore:
+      - 'property "workflow_(repository|sha)" is not defined'

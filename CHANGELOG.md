@@ -4,6 +4,29 @@ What changed in each release, newest first. A release's notes on GitHub are its 
 
 [docs/versions.md](docs/versions.md) says what a version promises. Before `v1.0.0`, a release whose second number rises may break a caller, and its entry says how under **Breaking**.
 
+## v0.6.0
+
+A check of the role an application pushes its images with.
+
+### Added
+
+- **The `verify-push-role` workflow.** From an application's repository, it signs in as the push role, pushes a small image to a new repository, `<application>/verify-<mark>`, deletes it afterwards, and expects the push to make the repository and a second image under the same tag to be turned away. It expects a refusal of a push under `<application>/release/`, a repository made by a call, a repository's policy set, and a repository or an image deleted; and of all six under another application's name. [docs/verify-push-role.md](docs/verify-push-role.md).
+- **The `images` package,** with those trials, and `OCI`, which pushes through a registry's own address.
+- **`contract.PushRole`, `Application.ReleaseRepository` and `contract.RegistryAddress`.**
+- **`cmd/verify-deploy-role` takes the steps `push` and `push-refusals`.** The action's inputs keep their names.
+
+### Fixed
+
+- **`workload.Reason` ended an answer that had a code and no message with a colon.** It is now the code alone.
+
+### Needs of the foundation
+
+- **The push role must be allowed to delete repositories named `<application>/verify-…`.** Each run pushes to one of its own and deletes it, so the check leaves nothing. A service must not be named so.
+
+### Not run against AWS
+
+- **Any of it.** What a push needs for the registry to make the repository, how the registry answers a push it won't make a repository for, and whether a tag can be read as the check reads it, are each AWS's to show at the first run.
+
 ## v0.5.0
 
 A role must be refused a service in a namespace that isn't its own.

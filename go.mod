@@ -7,6 +7,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/config v1.34.6
 	github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.96.4
 	github.com/aws/aws-sdk-go-v2/service/ec2 v1.358.3
+	github.com/aws/aws-sdk-go-v2/service/ecr v1.72.6
 	github.com/aws/aws-sdk-go-v2/service/ecs v1.109.5
 	github.com/aws/aws-sdk-go-v2/service/elasticloadbalancingv2 v1.68.6
 	github.com/aws/aws-sdk-go-v2/service/secretsmanager v1.53.6

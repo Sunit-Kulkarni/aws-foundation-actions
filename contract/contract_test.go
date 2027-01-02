@@ -30,7 +30,7 @@ func must(t *testing.T) func(string, error) string {
 // gives. The same names are in aws-foundation, in internal/foundation and
 // projects/applications, and the two are kept in step by hand: a difference
 // here is a deployment that the application's role refuses. Compared with
-// aws-foundation at 0745c6b.
+// aws-foundation at 5da8b2f.
 func TestEveryNameOfAnApplication(t *testing.T) {
 	a, ok := mustApplication(t, "booking"), must(t)
 	var b strings.Builder
@@ -41,6 +41,9 @@ func TestEveryNameOfAnApplication(t *testing.T) {
 	line("log group, edge", ok(a.LogGroup("edge")))
 	line("secret, service-auth-key", ok(a.Secret("service-auth-key")))
 	line("repository, edge", ok(a.Repository("edge")))
+	line("release repository, edge", ok(a.ReleaseRepository("edge")))
+	line("registry", RegistryAddress("account", "us-east-2"))
+	line("role, "+PushRole, a.Role(PushRole))
 	line("tag", fmt.Sprint(a.Tags()))
 	for _, role := range Roles() {
 		line("role, "+role, a.Role(role))
@@ -58,6 +61,9 @@ target group, edge           booking-edge
 log group, edge              /booking/edge
 secret, service-auth-key     booking/service-auth-key
 repository, edge             booking/edge
+release repository, edge     booking/release/edge
+registry                     account.dkr-ecr.us-east-2.on.aws
+role, push                   aws-foundation-app-booking-push
 tag                          map[application:booking]
 role, deploy                 aws-foundation-app-booking-deploy
 role, execution              aws-foundation-app-booking-execution

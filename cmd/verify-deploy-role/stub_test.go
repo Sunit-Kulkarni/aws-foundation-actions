@@ -172,6 +172,8 @@ func job(t *testing.T, s *stub, env map[string]string, args ...string) (string, 
 	err := run(t.Context(), args, runner, func(context.Context) (account, error) {
 		return account{region: "us-east-2", sts: s, store: s, trials: func(app contract.Application) trials {
 			return of{s, app.Name()}
+		}, pushes: func(app contract.Application, address, tag string) pushes {
+			return in{of{s, app.Name()}, address, tag}
 		}}, nil
 	})
 	return out.String(), err

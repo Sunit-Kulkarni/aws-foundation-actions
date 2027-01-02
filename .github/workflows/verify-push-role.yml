@@ -1,0 +1,129 @@
+# Checks that the role an application's pipeline pushes its images with does
+# what the foundation says: that the job is let in or kept out as expected,
+# that a push makes the application's repository, and that the role is
+# refused everything else.
+#
+# Called from an application's repository:
+#
+#   jobs:
+#     verify:
+#       permissions:
+#         contents: read
+#         id-token: write
+#       uses: <owner>/aws-foundation-actions/.github/workflows/verify-push-role.yml@<commit> # <version>
+#       with:
+#         application: <name>
+#         region: us-east-2
+#       secrets:
+#         push-role: ${{ secrets.PUSH_ROLE }}
+#
+# The role's trust names the caller's repository, branch and workflow. A run
+# from a branch the trust doesn't name passes expect-sign-in: refused, and
+# must still pass the role: without one no sign-in is tried, and the run
+# shows nothing.
+#
+# It pushes to a repository of its own, <application>/verify-<mark>, and
+# deletes it: the foundation lets the role delete a repository so named.
+name: Verify push role
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        description: The runner's label. The caller chooses; GitHub's own by default.
+        type: string
+        default: ubuntu-26.04-arm
+      application:
+        description: The application's name, as the foundation lists it
+        type: string
+        required: true
+      region:
+        description: The Region of the registry that holds the application's images
+        type: string
+        required: true
+      expect-sign-in:
+        description: What the sign-in is expected to be. allowed, refused, or none for a run with no role.
+        type: string
+        default: allowed
+    secrets:
+      push-role:
+        description: The ARN of the role the application pushes its images with
+        required: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  verify:
+    name: Verify push role
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 15
+    concurrency:
+      group: foundation-${{ inputs.application }}-images
+      cancel-in-progress: false
+    env:
+      PUSH_ROLE: ${{ secrets.push-role }}
+      ROLE_SESSION: verify-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      # This repository, at the commit the caller named, for its action. A
+      # runner that doesn't say which commit that is fails here, and never
+      # falls back to the caller's own code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository || 'the-runner/named-no-repository' }}
+          ref: ${{ job.workflow_sha || 'the-runner-named-no-commit' }}
+          path: .aws-foundation-actions
+          persist-credentials: false
+
+      # As in verify-deploy-role.yml, which says why the cache's key takes
+      # the action's file.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: .aws-foundation-actions/go.mod
+          cache-dependency-path: |
+            .aws-foundation-actions/go.sum
+            .aws-foundation-actions/actions/verify-deploy-role/action.yml
+
+      # Without a role there is nothing to sign in as, and the sign-in action
+      # would go on with whatever credentials the runner has. Otherwise it is
+      # allowed to fail: the next step compares how it ended with what was
+      # expected.
+      - id: aws
+        if: ${{ env.PUSH_ROLE != '' }}
+        continue-on-error: true
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ env.PUSH_ROLE }}
+          role-session-name: ${{ env.ROLE_SESSION }}
+          aws-region: ${{ inputs.region }}
+
+      # The action's input is named for the deploy role, which it was first
+      # written for: it takes whichever role the job signed in as.
+      - id: sign-in
+        uses: ./.aws-foundation-actions/actions/verify-deploy-role
+        with:
+          run: sign-in
+          deploy-role: ${{ env.PUSH_ROLE }}
+          role-session: ${{ env.ROLE_SESSION }}
+          expect-sign-in: ${{ inputs.expect-sign-in }}
+          sign-in-outcome: ${{ steps.aws.outcome }}
+
+      # Each step below runs only if the sign-in step passed and said the
+      # job is signed in, and checks for itself that the job is the role.
+      # The second also runs after a row of the first came out wrong.
+      - if: ${{ steps.sign-in.outputs.signed-in == 'true' }}
+        uses: ./.aws-foundation-actions/actions/verify-deploy-role
+        with:
+          run: push
+          deploy-role: ${{ env.PUSH_ROLE }}
+          role-session: ${{ env.ROLE_SESSION }}
+          application: ${{ inputs.application }}
+
+      - if: ${{ !cancelled() && steps.sign-in.outcome == 'success' && steps.sign-in.outputs.signed-in == 'true' }}
+        uses: ./.aws-foundation-actions/actions/verify-deploy-role
+        with:
+          run: push-refusals
+          deploy-role: ${{ env.PUSH_ROLE }}
+          role-session: ${{ env.ROLE_SESSION }}
+          application: ${{ inputs.application }}
