@@ -107,7 +107,8 @@ func (r Registry) TryPush(ctx context.Context) (workload.Outcome, error) {
 		outcome.Noted = "a second image under the same tag was turned away; the repository and the image stay, which the role can't delete"
 		return outcome, nil
 	case refused(err):
-		outcome.Refused = "push a second image under the same tag: " + workload.Reason(err)
+		outcome.Made = []string{"push an image"}
+		outcome.Refused = "push a second image under the same tag: " + reason(err)
 		return outcome, nil
 	}
 	return outcome, fmt.Errorf("%s: push a second image under the same tag: %w", outcome.Thing, err)
@@ -138,7 +139,7 @@ func (r Registry) push(ctx context.Context, repository string, image Image) (wor
 	case err == nil:
 	case refused(err):
 		outcome.Made = sent
-		outcome.Refused = "push an image: " + workload.Reason(err)
+		outcome.Refused = "push an image: " + reason(err)
 	default:
 		return outcome, fmt.Errorf("%s: push an image: %w", outcome.Thing, err)
 	}

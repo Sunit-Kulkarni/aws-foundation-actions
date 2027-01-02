@@ -59,7 +59,8 @@ func (r *registry) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 		w.Header().Set("Location", "https://elsewhere.example/upload")
 		w.WriteHeader(http.StatusAccepted)
 	case request.Method == http.MethodPost:
-		w.Header().Set("Location", request.URL.Path+"upload-1?state=s")
+		// From the address asked, as a registry may give it.
+		w.Header().Set("Location", "upload-1?state=s")
 		w.WriteHeader(http.StatusAccepted)
 	default:
 		w.WriteHeader(http.StatusCreated)
@@ -137,10 +138,11 @@ func TestTheRegistrysAnswerIsRead(t *testing.T) {
 	if len(r.requests) != 1 {
 		t.Errorf("it went on after a refusal: %v", r.requests)
 	}
-	// An answer that is no JSON is still a refusal by its status.
+	// An answer that is no JSON is still a refusal by its status, and is
+	// named by the status and not by its body.
 	r = &registry{deny: map[string]string{"PUT /v2/x/y/manifests/run-7": "no"}}
 	sent, err := serve(t, r).Push(t.Context(), "x/y", "run-7", small(""))
-	if !refused(err) || !slices.Equal(sent, []string{"upload the layer", "upload the config"}) {
+	if !refused(err) || !slices.Equal(sent, []string{"upload the layer", "upload the config"}) || err.Error() != "the registry answered 403 Forbidden" {
 		t.Errorf("a bare 403 at the tag: %v, after %v", err, sent)
 	}
 	if !kept(taken) || refused(taken) || kept(shut) || refused(errBroken) || kept(errBroken) || !refused(denied) {

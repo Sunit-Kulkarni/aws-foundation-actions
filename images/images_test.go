@@ -156,7 +156,10 @@ func TestAPushThatIsRefusedOrFails(t *testing.T) {
 	for name, second := range map[string]error{"refused": shut, "failed": errBroken} {
 		r, _ = booking(t, map[string]error{"PushAgain": second})
 		outcome, err := r.TryPush(t.Context())
-		if (name == "failed") != errors.Is(err, errBroken) || (name == "refused") != strings.HasPrefix(outcome.Refused, "push a second image under the same tag: DENIED") {
+		// The first image was pushed, so a refusal of the second is none
+		// outright.
+		if (name == "failed") != errors.Is(err, errBroken) || (name == "refused") != strings.HasPrefix(outcome.Refused, "push a second image under the same tag: DENIED") ||
+			name == "refused" && (outcome.RefusedOutright() || !slices.Equal(outcome.Made, []string{"push an image"})) {
 			t.Errorf("the second push %s: %+v, %v", name, outcome, err)
 		}
 	}

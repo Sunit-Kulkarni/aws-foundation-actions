@@ -41,7 +41,13 @@ type Answer struct {
 }
 
 func (a *Answer) Error() string {
-	return fmt.Sprintf("the registry answered %d %s", a.Status, workload.Reason(a))
+	return fmt.Sprintf("the registry answered %d %s", a.Status, reason(a))
+}
+
+// reason is what was refused, as workload.Reason cuts it down. An answer
+// with a code and no message ends at its code.
+func reason(err error) string {
+	return strings.TrimSuffix(workload.Reason(err), ":")
 }
 
 // ErrorCode, ErrorMessage and ErrorFault make an Answer read as one of
@@ -100,11 +106,13 @@ func (o OCI) Push(ctx context.Context, repository, tag string, image Image) ([]s
 // upload sends one part of an image: it opens an upload, and sends the
 // whole part to where the registry says.
 func (o OCI) upload(ctx context.Context, pass, base string, blob []byte) error {
-	opened, err := o.send(ctx, pass, http.MethodPost, base+"/blobs/uploads/", "", nil, http.StatusAccepted)
+	uploads := base + "/blobs/uploads/"
+	opened, err := o.send(ctx, pass, http.MethodPost, uploads, "", nil, http.StatusAccepted)
 	if err != nil {
 		return err
 	}
-	to, err := url.Parse(base)
+	// Where the registry says, which it may give from the address asked.
+	to, err := url.Parse(uploads)
 	if err != nil {
 		return err
 	}
@@ -160,6 +168,11 @@ func (o OCI) send(ctx context.Context, pass, method, to, contentType string, bod
 	content, _ := io.ReadAll(io.LimitReader(response.Body, 1<<16))
 	if json.Unmarshal(content, &said) == nil && len(said.Errors) > 0 {
 		answer.Code, answer.Message = said.Errors[0].Code, said.Errors[0].Message
+	}
+	// An answer with no reason of the registry's is named by its status,
+	// and never by whatever else its body held.
+	if answer.Code == "" {
+		answer.Code = http.StatusText(answer.Status)
 	}
 	return nil, answer
 }
