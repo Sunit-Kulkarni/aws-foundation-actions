@@ -4,13 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
-	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ecs"
 	ecstypes "github.com/aws/aws-sdk-go-v2/service/ecs/types"
-	"github.com/aws/aws-sdk-go-v2/service/servicediscovery"
 )
 
 // The port a trial's service is reached at, and its name in the task
@@ -42,13 +41,58 @@ const (
 // whether a service without tasks is put in the namespace at all: the
 // trial is how to find out. Without a namespace the service is a plain one.
 func (w Workload) TryService(ctx context.Context, task Task, namespace string) (Outcome, error) {
+	return w.service(ctx, task, namespace, false)
+}
+
+// TryServiceElsewhere tries a service of the application's, in its own
+// cluster, with ECS Service Connect in a namespace that isn't its own. A
+// role that is held to its own namespace is refused.
+//
+// There may be no other application's namespace to name, and a service
+// made in one would answer to that application's names. So the namespace
+// named doesn't exist: its ARN is the application's own with another ID.
+// A role that isn't held is then told the namespace isn't there, with
+// nothing made, and that is reported as allowed.
+//
+// AWS doesn't say whether it decides the permission before it looks for
+// the namespace. If it looks first, a role that is held is told the same,
+// and is reported as allowed.
+//
+// A refusal says the role may not name this one namespace, and no more. A
+// role allowed its own namespace and one other that exists is refused
+// here too: what it is allowed is in its policy, not in this answer.
+//
+// The cluster and the task definition it makes first are the role's own,
+// and are in what the outcome lists as made. The refusal that answers is
+// the one at MakeService. A refusal before it is an error and no answer:
+// the service was never tried, so nothing is known about the namespace.
+func (w Workload) TryServiceElsewhere(ctx context.Context, task Task, own string) (Outcome, error) {
+	end := strings.LastIndex(own, ":namespace/")
+	if end < 0 {
+		return Outcome{}, errors.New("the application's namespace is not the ARN of a namespace")
+	}
+	outcome, err := w.service(ctx, task, own[:end]+":namespace/ns-"+strings.Repeat("0", 16), true)
+	if outcome.Refused != "" && !strings.HasPrefix(outcome.Refused, MakeService+":") {
+		err = errors.Join(err, fmt.Errorf("%s: the service was never tried, because the role was refused what is its own at %s", outcome.Thing, outcome.Refused))
+	}
+	return outcome, err
+}
+
+// MakeService names the step that makes a trial's service, which starts
+// the Refused of an outcome that was refused there.
+const MakeService = "make the service"
+
+// service is TryService. With elsewhere, the namespace isn't the
+// application's own and may not exist: being told so is an answer, with
+// nothing made.
+func (w Workload) service(ctx context.Context, task Task, namespace string, elsewhere bool) (Outcome, error) {
 	family, group, err := w.taskNames()
 	if err != nil {
 		return Outcome{}, err
 	}
 	task.Port = servicePort
-	cluster, definition, noted := w.App.Cluster(), "", ""
-	steps := append(w.cluster(), w.definition(task, family, group, &definition), step{what: "make the service", do: func(ctx context.Context) error {
+	cluster, definition, noted, notThere := w.App.Cluster(), "", "", false
+	steps := append(w.cluster(), w.definition(task, family, group, &definition), step{what: MakeService, do: func(ctx context.Context) error {
 		in := &ecs.CreateServiceInput{
 			Cluster: &cluster, ServiceName: &family, TaskDefinition: &definition,
 			DesiredCount: aws.Int32(0), LaunchType: ecstypes.LaunchTypeFargate,
@@ -68,9 +112,18 @@ func (w Workload) TryService(ctx context.Context, task Task, namespace string) (
 			}
 		}
 		_, err := w.ECS.CreateService(ctx, in)
+		if elsewhere && isCode(err, "NamespaceNotFoundException") {
+			notThere, noted = true, "ECS looked for the namespace and found none, so nothing was made"
+			return nil
+		}
 		return err
-	}, undo: func(ctx context.Context) error { return w.deleteService(ctx, cluster, family) }})
-	if namespace != "" {
+	}, undo: func(ctx context.Context) error {
+		if notThere {
+			return nil
+		}
+		return w.deleteService(ctx, cluster, family)
+	}})
+	if namespace != "" && !elsewhere {
 		steps = append(steps, step{what: "count the namespace's services", do: func(ctx context.Context) error {
 			count, err := w.servicesIn(ctx, namespace)
 			noted = fmt.Sprintf("the namespace then held %d of Cloud Map's services", count)
@@ -78,61 +131,19 @@ func (w Workload) TryService(ctx context.Context, task Task, namespace string) (
 		}})
 	}
 	thing := "service " + family
-	if namespace != "" {
+	switch {
+	case elsewhere:
+		thing += ", in a namespace that isn't its own"
+	case namespace != "":
 		thing += ", with Service Connect"
 	}
 	outcome, err := try(ctx, thing, steps...)
+	if notThere {
+		// No service was made, so there is none among what AWS let it make.
+		outcome.Made = slices.DeleteFunc(outcome.Made, func(made string) bool { return made == MakeService })
+	}
 	if outcome.Allowed() {
 		outcome.Noted = noted
 	}
 	return outcome, err
-}
-
-// deleteService deletes a service and waits until ECS has let go of it: a
-// cluster can't be deleted while a service in it is still draining.
-func (w Workload) deleteService(ctx context.Context, cluster, name string) error {
-	gone, err := w.ECS.DeleteService(ctx, &ecs.DeleteServiceInput{Cluster: &cluster, Service: &name, Force: aws.Bool(true)})
-	if err != nil {
-		return err
-	}
-	if gone.Service == nil || aws.ToString(gone.Service.Status) == "INACTIVE" {
-		return nil
-	}
-	for range drainLooks {
-		if err := w.pause(ctx, 5*time.Second); err != nil {
-			return err
-		}
-		found, err := w.ECS.DescribeServices(ctx, &ecs.DescribeServicesInput{Cluster: &cluster, Services: []string{name}})
-		if err != nil {
-			return err
-		}
-		if len(found.Services) == 0 || aws.ToString(found.Services[0].Status) == "INACTIVE" {
-			return nil
-		}
-	}
-	return errors.New("the service was still draining after three minutes")
-}
-
-// servicesIn is how many services Cloud Map counts in a namespace. ECS
-// puts a service there in its own time, so a count of none is looked at
-// again for half a minute before it is taken as the answer.
-func (w Workload) servicesIn(ctx context.Context, namespace string) (int32, error) {
-	id := namespace[strings.LastIndex(namespace, "/")+1:]
-	for look := 0; ; look++ {
-		got, err := w.CloudMap.GetNamespace(ctx, &servicediscovery.GetNamespaceInput{Id: &id})
-		if err != nil {
-			return 0, err
-		}
-		count := int32(0)
-		if got.Namespace != nil {
-			count = aws.ToInt32(got.Namespace.ServiceCount)
-		}
-		// The first look is at once, so serviceLooks more make half a minute.
-		if count > 0 || look == serviceLooks {
-			return count, nil
-		}
-		if err := w.pause(ctx, 5*time.Second); err != nil {
-			return 0, err
-		}
-	}
 }

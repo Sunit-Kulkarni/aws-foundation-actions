@@ -4,6 +4,24 @@ What changed in each release, newest first. A release's notes on GitHub are its 
 
 [docs/versions.md](docs/versions.md) says what a version promises. Before `v1.0.0`, a release whose second number rises may break a caller, and its entry says how under **Breaking**.
 
+## v0.5.0
+
+A role must be refused a service in a namespace that isn't its own.
+
+### Breaking
+
+- **A role that may create a service in any Cloud Map namespace now fails `own`.** The role has to be held to its own namespace, with a condition on `ecs:namespace` for `ecs:CreateService`. Without one, an application's pipeline could put a service in another application's namespace and answer to its names.
+
+### Added
+
+- **`own` tries a service in a namespace that isn't the role's own,** and expects a refusal. `workload.TryServiceElsewhere` is the trial. The namespace it names doesn't exist, so nothing can be made in another application's: a role that isn't held is told the namespace isn't there, which the row reports as allowed.
+
+### Not shown by it
+
+- **That no other namespace is allowed.** The row names one namespace that isn't the role's. A role allowed its own and one other real namespace is refused there too, and passes.
+- **Which AWS does first.** Whether it decides the permission before it looks for the namespace isn't documented. If it looks first, a role that is held is reported as allowed, and the row fails a role that is right.
+- **Updating a service,** which isn't tried.
+
 ## v0.4.1
 
 From the first run of `v0.4.0` against AWS.

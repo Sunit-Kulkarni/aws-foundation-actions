@@ -18,6 +18,7 @@ type trials interface {
 	TryNamespaceUntagged(context.Context) (workload.Outcome, error)
 	ReadNamespace(ctx context.Context, arn string) (workload.Outcome, error)
 	TryService(ctx context.Context, task workload.Task, namespace string) (workload.Outcome, error)
+	TryServiceElsewhere(ctx context.Context, task workload.Task, own string) (workload.Outcome, error)
 	TryTaskDefinition(context.Context, workload.Task) (workload.Outcome, error)
 	TryFrontDoor(ctx context.Context, vpc, listener string, priority int32) (workload.Outcome, error)
 	TryClusterUnseen(context.Context) (workload.Outcome, error)
@@ -31,6 +32,10 @@ type expect string
 const (
 	allowed expect = "allowed"
 	refused expect = "refused"
+	// refusedAtService is for a trial that first makes things that are
+	// the role's own: the refusal is expected where it makes the service,
+	// and not before anything was made.
+	refusedAtService expect = "refused at the service"
 )
 
 // row is one thing tried, and what AWS is expected to answer.
@@ -68,13 +73,16 @@ func (r result) answer() string {
 // whatever was expected: it says nothing about the role, and may have left
 // something behind. A refusal is as expected only if nothing was made
 // before it: a trial that made another application's target group and was
-// refused its rule was allowed too much.
+// refused its rule was allowed too much. A refusal expected at the service
+// comes after the role's own cluster and task definition.
 func (r result) passed() bool {
 	switch {
 	case r.err != nil:
 		return false
 	case r.expect == allowed:
 		return r.outcome.Allowed()
+	case r.expect == refusedAtService:
+		return strings.HasPrefix(r.outcome.Refused, workload.MakeService+":")
 	}
 	return r.outcome.RefusedOutright()
 }

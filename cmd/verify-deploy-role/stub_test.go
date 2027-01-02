@@ -83,6 +83,16 @@ func (o of) TryService(_ context.Context, task workload.Task, namespace string) 
 	}
 	return outcome, err
 }
+func (o of) TryServiceElsewhere(_ context.Context, _ workload.Task, own string) (workload.Outcome, error) {
+	outcome, err := o.try("service elsewhere", own)
+	// As the trial answers: its own cluster and task definition made, and
+	// the refusal at the service.
+	if outcome.Refused != "" {
+		outcome.Made = []string{"make the cluster", "register the task definition"}
+		outcome.Refused = workload.MakeService + ": AccessDenied: not allowed"
+	}
+	return outcome, err
+}
 func (o of) TryNamespaceUntagged(context.Context) (workload.Outcome, error) {
 	return o.try("untagged namespace")
 }
