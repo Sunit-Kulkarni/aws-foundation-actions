@@ -20,10 +20,15 @@ const (
 	servicePortName = "http"
 )
 
-// serviceLooks is how often a service that is being deleted, or a
-// namespace that a service was just put in, is looked at again after the
-// first look, at five seconds a look: half a minute in all.
-const serviceLooks = 6
+// serviceLooks is how often a namespace that a service was just put in is
+// looked at again after the first look, at five seconds a look: half a
+// minute in all. drainLooks is how often a deleted service is: three
+// minutes. Half a minute wasn't enough for a service with no tasks when it
+// was tried against AWS on 1 January 2027.
+const (
+	serviceLooks = 6
+	drainLooks   = 36
+)
 
 // TryService makes a service of the application's in its cluster, with no
 // tasks, and deletes it. It makes the cluster and a task definition first
@@ -93,7 +98,7 @@ func (w Workload) deleteService(ctx context.Context, cluster, name string) error
 	if gone.Service == nil || aws.ToString(gone.Service.Status) == "INACTIVE" {
 		return nil
 	}
-	for range serviceLooks {
+	for range drainLooks {
 		if err := w.pause(ctx, 5*time.Second); err != nil {
 			return err
 		}
@@ -105,7 +110,7 @@ func (w Workload) deleteService(ctx context.Context, cluster, name string) error
 			return nil
 		}
 	}
-	return errors.New("the service was still draining after half a minute")
+	return errors.New("the service was still draining after three minutes")
 }
 
 // servicesIn is how many services Cloud Map counts in a namespace. ECS

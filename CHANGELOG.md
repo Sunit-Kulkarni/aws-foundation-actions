@@ -4,6 +4,18 @@ What changed in each release, newest first. A release's notes on GitHub are its 
 
 [docs/versions.md](docs/versions.md) says what a version promises. Before `v1.0.0`, a release whose second number rises may break a caller, and its entry says how under **Breaking**.
 
+## v0.4.1
+
+From the first run of `v0.4.0` against AWS.
+
+### Fixed
+
+- **The service trial gave up on a deleted service after half a minute,** and failed its row though AWS had allowed every step. A service with no tasks took longer than that to drain. It is now waited for up to three minutes, and a trial has five minutes, not two, to remove what it made.
+
+### Run against AWS
+
+With `v0.4.0`, from an application's repository, on 1 January 2027: a deploy role with no permission in Cloud Map beyond reads made a service with ECS Service Connect in its namespace. With no tasks, Cloud Map counted no service in the namespace in half a minute, and none was left after.
+
 ## v0.4.0
 
 A service is tried, with ECS Service Connect in the application's namespace and without.
