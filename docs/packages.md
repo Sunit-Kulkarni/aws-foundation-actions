@@ -97,6 +97,6 @@ Trials of what the role that pushes an application's images may do in the regist
 | `TrySetPolicy`, `TryDeleteRepository`, `TryDeleteImage` | One call each on `<name>/verify-absent-<mark>`, which isn't there: the mark is drawn at random |
 
 - **The push leaves the repository and the image.** The role can't delete them. It is the same repository and image every time.
-- **`OCI` pushes through the registry's address,** with the requests any tool that pushes makes. It sends the job's token nowhere else, follows no redirect, and says which parts the registry took before a refusal.
+- **`OCI` pushes through the registry's address,** with the requests any tool that pushes makes. Every request goes through one place, which sends the job's token to the registry's address over TLS and nowhere else, and follows no redirect. A push says which parts the registry took, whatever its end, and every trial counts them.
 
 Tests use fakes. None of it has run against AWS.

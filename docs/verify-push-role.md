@@ -71,7 +71,7 @@ Nothing else: the three calls that must be refused name a repository that isn't 
 
 - **A run that expects a refusal still needs the role,** as for [verify-deploy-role](verify-deploy-role.md#what-a-caller-must-know).
 - **It holds the concurrency group `foundation-<application>-images`.**
-- **No redirect is followed.** A registry that answers a push with one fails the row: the request carries the job's token.
+- **The job's token goes to the registry's address, over TLS, and nowhere else.** A registry that sends an upload to another host, or answers with a redirect, fails the row.
 - **The role's ARN is a secret of the caller's.** The foundation publishes it as a parameter in the account that holds the images, which a job can't read before it has signed in there.
 - **It checks out this repository** to run its own code. See [how a reusable workflow finds its own code](architecture.md#how-a-reusable-workflow-finds-its-own-code).
 

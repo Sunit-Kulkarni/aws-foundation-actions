@@ -1,10 +1,13 @@
 package main
 
 import (
+	"context"
 	"maps"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/Sunit-Kulkarni/aws-foundation-actions/workload"
 )
 
 var (
@@ -119,3 +122,24 @@ func TestAPushChecksItsInputsAndWhoTheJobIs(t *testing.T) {
 		}
 	}
 }
+
+// in is the stub's trials of one application's images, in a registry.
+type in struct {
+	of
+	address, tag string
+}
+
+func (i in) TryPush(context.Context) (workload.Outcome, error) {
+	outcome, err := i.try("push", i.address, i.tag)
+	if outcome.Allowed() {
+		outcome.Noted = "a second image under the same tag was turned away"
+	}
+	return outcome, err
+}
+func (i in) TryPushRelease(context.Context) (workload.Outcome, error) { return i.try("push release") }
+func (i in) TryCreate(context.Context) (workload.Outcome, error)      { return i.try("create") }
+func (i in) TrySetPolicy(context.Context) (workload.Outcome, error)   { return i.try("set policy") }
+func (i in) TryDeleteRepository(context.Context) (workload.Outcome, error) {
+	return i.try("delete repository")
+}
+func (i in) TryDeleteImage(context.Context) (workload.Outcome, error) { return i.try("delete image") }

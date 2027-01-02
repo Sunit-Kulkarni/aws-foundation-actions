@@ -3,8 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"net/http"
-	"time"
 
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
@@ -60,9 +58,7 @@ func connect(ctx context.Context) (account, error) {
 		},
 		pushes: func(app contract.Application, address, tag string) pushes {
 			registry := ecr.NewFromConfig(cfg)
-			return images.Registry{App: app, ECR: registry, Tag: tag, Pusher: images.OCI{
-				Address: address, Tokens: registry, HTTP: &http.Client{Timeout: time.Minute},
-			}}
+			return images.Registry{App: app, ECR: registry, Tag: tag, Pusher: images.OCI{Address: address, Tokens: registry}}
 		},
 	}, nil
 }

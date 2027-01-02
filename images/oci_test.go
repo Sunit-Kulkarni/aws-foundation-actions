@@ -1,79 +1,13 @@
 package images
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
-	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/service/ecr"
-	ecrtypes "github.com/aws/aws-sdk-go-v2/service/ecr/types"
 )
-
-type tokens struct{ err error }
-
-func (t tokens) GetAuthorizationToken(context.Context, *ecr.GetAuthorizationTokenInput, ...func(*ecr.Options)) (*ecr.GetAuthorizationTokenOutput, error) {
-	return &ecr.GetAuthorizationTokenOutput{AuthorizationData: []ecrtypes.AuthorizationData{{AuthorizationToken: aws.String("dG9rZW4=")}}}, t.err
-}
-
-// registry is a registry that takes an image as the specification says,
-// notes each request, and answers the request named in deny with that.
-type registry struct {
-	requests []string
-	bodies   map[string][]byte
-	deny     map[string]string
-	// elsewhere sends an upload to another address, and redirect answers
-	// the request that opens one with a redirect to redirected.
-	elsewhere  bool
-	redirect   string
-	redirected int
-}
-
-func (r *registry) ServeHTTP(w http.ResponseWriter, request *http.Request) {
-	body, _ := io.ReadAll(request.Body)
-	call := request.Method + " " + request.URL.Path
-	r.requests = append(r.requests, call)
-	r.bodies[call+"?"+request.URL.Query().Get("digest")] = body
-	if request.Header.Get("Authorization") != "Basic dG9rZW4=" {
-		w.WriteHeader(http.StatusUnauthorized)
-		return
-	}
-	if answer, ok := r.deny[call]; ok {
-		w.WriteHeader(http.StatusForbidden)
-		_, _ = w.Write([]byte(answer))
-		return
-	}
-	switch {
-	case request.URL.Path == "/redirected":
-		r.redirected++
-		w.WriteHeader(http.StatusAccepted)
-	case request.Method == http.MethodPost && r.redirect != "":
-		http.Redirect(w, request, r.redirect, http.StatusTemporaryRedirect)
-	case request.Method == http.MethodPost && r.elsewhere:
-		w.Header().Set("Location", "https://elsewhere.example/upload")
-		w.WriteHeader(http.StatusAccepted)
-	case request.Method == http.MethodPost:
-		// From the address asked, as a registry may give it.
-		w.Header().Set("Location", "upload-1?state=s")
-		w.WriteHeader(http.StatusAccepted)
-	default:
-		w.WriteHeader(http.StatusCreated)
-	}
-}
-
-func serve(t *testing.T, r *registry) OCI {
-	t.Helper()
-	r.bodies = map[string][]byte{}
-	server := httptest.NewTLSServer(r)
-	t.Cleanup(server.Close)
-	return OCI{Address: strings.TrimPrefix(server.URL, "https://"), Tokens: tokens{}, HTTP: server.Client()}
-}
 
 // A push opens an upload for the layer and for the config, sends each to
 // where the registry said with its digest, and then the manifest that
@@ -150,12 +84,17 @@ func TestTheRegistrysAnswerIsRead(t *testing.T) {
 	}
 }
 
-// The job's token goes to the registry and nowhere else.
-func TestAnUploadSentElsewhereIsNotFollowed(t *testing.T) {
-	r := &registry{elsewhere: true}
-	_, err := serve(t, r).Push(t.Context(), "x/y", "run-7", small(""))
-	if err == nil || !strings.Contains(err.Error(), "another address") || len(r.requests) != 1 {
-		t.Errorf("got %v after %v", err, r.requests)
+// The job's token goes to the registry and nowhere else: not to another
+// host, not to the registry without TLS, and not to a port beside its own.
+func TestNothingIsSentToAnotherAddress(t *testing.T) {
+	for _, elsewhere := range []string{"https://elsewhere.example/upload", "http://%s/upload", "https://sub.%s/upload"} {
+		r := &registry{}
+		o := serve(t, r)
+		r.elsewhere = strings.ReplaceAll(elsewhere, "%s", o.Address)
+		sent, err := o.Push(t.Context(), "x/y", "run-7", small(""))
+		if err == nil || !strings.Contains(err.Error(), "another address") || len(r.requests) != 1 || len(sent) != 0 {
+			t.Errorf("%s: got %v after %v, sent %v", r.elsewhere, err, r.requests, sent)
+		}
 	}
 }
 
@@ -178,7 +117,7 @@ func TestAPushWithoutATokenOrARegistry(t *testing.T) {
 	}
 	// A registry that can't be reached is named by what went wrong, and
 	// not by its address, which holds the account.
-	o = OCI{Address: "127.0.0.1:1", Tokens: tokens{}, HTTP: &http.Client{}}
+	o = OCI{Address: "127.0.0.1:1", Tokens: tokens{}}
 	if _, err := o.Push(t.Context(), "x/y", "run-7", small("")); err == nil || refused(err) || strings.Contains(err.Error(), "127.0.0.1:1/v2") || !strings.HasPrefix(err.Error(), "reach the registry: ") {
 		t.Errorf("no registry: %v", err)
 	}

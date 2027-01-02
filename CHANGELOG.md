@@ -15,6 +15,10 @@ A check of the role an application pushes its images with.
 - **`contract.PushRole`, `Application.ReleaseRepository` and `contract.RegistryAddress`.**
 - **`cmd/verify-deploy-role` takes the steps `push` and `push-refusals`.** The action's inputs keep their names.
 
+### Fixed
+
+- **`workload.Reason` ended an answer that had a code and no message with a colon.** It is now the code alone.
+
 ### Leaves behind
 
 - **One repository, `<application>/verify-push`, with one small image and a tag for each run.** The push role can't delete, so the check can't remove it.
