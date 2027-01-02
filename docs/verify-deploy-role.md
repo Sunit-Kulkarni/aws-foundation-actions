@@ -2,7 +2,7 @@
 
 Checks the role an application's pipeline deploys with: that the job is let in or kept out as expected, that the role is allowed the application's own things, and that it is refused another application's.
 
-**Status:** run against AWS from an application's repository, with `v0.4.1`: the sign-in, each of the role's own things, the namespace the foundation made, a service with no tasks in it, and each refusal. A sign-in from a branch and one from another repository were refused. Not yet shown there: the tasks, and a sign-in that is refused.
+**Status:** run against AWS from an application's repository, with `v0.4.1`: the sign-in, each of the role's own things, the namespace the foundation made, a service with no tasks in it, and each refusal. A sign-in from a branch and one from another repository were refused. Not yet shown there: the tasks, and a running task that uses Service Connect.
 
 ## Calling it
 
