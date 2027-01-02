@@ -46,8 +46,9 @@ type step struct {
 	undo func(context.Context) error
 }
 
-// cleanup is how long a trial may take to remove what it made.
-const cleanup = 2 * time.Minute
+// cleanup is how long a trial may take to remove what it made. The longest
+// wait in it is for a deleted service to drain.
+const cleanup = 5 * time.Minute
 
 // try runs a trial's steps in order and then takes them back, last first.
 //

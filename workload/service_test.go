@@ -103,6 +103,15 @@ func TestADeletedServiceIsWaitedFor(t *testing.T) {
 	if last := f.calls[len(f.calls)-1]; last != "DeleteCluster" {
 		t.Errorf("the last call was %s", last)
 	}
+	// It is given three minutes, which fit in the time a trial has to
+	// remove what it made.
+	w, f = booking(t)
+	var waited time.Duration
+	w.Pause = func(_ context.Context, d time.Duration) error { waited += d; return nil }
+	f.drains = 99
+	if _, err := w.TryService(t.Context(), migration, ""); waited != 3*time.Minute || waited >= cleanup {
+		t.Errorf("waited %s of the %s a trial has, %v", waited, cleanup, err)
+	}
 	w, f = booking(t)
 	f.drains = 99
 	if _, err := w.TryService(t.Context(), migration, ""); err == nil || !strings.Contains(err.Error(), "still draining") || !strings.Contains(err.Error(), "still there") {
