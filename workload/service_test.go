@@ -153,6 +153,10 @@ func TestAServiceElsewhereThatIsAllowed(t *testing.T) {
 	if err != nil || !outcome.Allowed() || outcome.Noted != "ECS looked for the namespace and found none, so nothing was made" {
 		t.Errorf("not there: outcome %+v, %v", outcome, err)
 	}
+	// What it made is the cluster and the task definition, and no service.
+	if want := []string{"make the cluster", "register the task definition"}; !slices.Equal(outcome.Made, want) {
+		t.Errorf("not there: made %v, want %v", outcome.Made, want)
+	}
 	if slices.Contains(f.calls, "DeleteService") || slices.Contains(f.calls, "GetNamespace") || !slices.Contains(f.calls, "DeleteCluster") {
 		t.Errorf("not there: called %v", f.calls)
 	}
@@ -163,10 +167,16 @@ func TestAServiceElsewhereThatIsAllowed(t *testing.T) {
 		t.Errorf("made: outcome %+v, %v, calls %v", outcome, err, f.calls)
 	}
 
-	w, f = booking(t)
-	f.fail["RegisterTaskDefinition"] = code("AccessDeniedException")
-	if outcome, err := w.TryServiceElsewhere(t.Context(), migration, ownNamespace); err != nil || outcome.Allowed() || outcome.RefusedOutright() {
-		t.Errorf("refused its own task definition: outcome %+v, %v", outcome, err)
+	// A refusal of what is the role's own, before the service, is no
+	// refusal of the service: the service was never tried, and that is an
+	// error, so that the row can't pass untried.
+	for _, before := range []string{"DescribeClusters", "CreateCluster", "RegisterTaskDefinition"} {
+		w, f = booking(t)
+		f.fail[before] = code("AccessDeniedException")
+		outcome, err := w.TryServiceElsewhere(t.Context(), migration, ownNamespace)
+		if err == nil || !strings.Contains(err.Error(), "the service was never tried") || slices.Contains(f.calls, "CreateService") {
+			t.Errorf("%s refused: outcome %+v, %v, calls %v", before, outcome, err, f.calls)
+		}
 	}
 
 	// In its own namespace, a namespace that isn't there is a failure.

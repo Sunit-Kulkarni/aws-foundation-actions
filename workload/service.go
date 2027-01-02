@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -59,15 +60,20 @@ func (w Workload) TryService(ctx context.Context, task Task, namespace string) (
 // the other.
 //
 // The cluster and the task definition it makes first are the role's own,
-// so they don't count against a refusal of the service.
+// so they don't count against a refusal of the service. A refusal of one
+// of those is an error and no answer: the service was never tried, so
+// nothing is known about the namespace.
 func (w Workload) TryServiceElsewhere(ctx context.Context, task Task, own string) (Outcome, error) {
 	end := strings.LastIndex(own, ":namespace/")
 	if end < 0 {
 		return Outcome{}, errors.New("the application's namespace is not the ARN of a namespace")
 	}
 	outcome, err := w.service(ctx, task, own[:end]+":namespace/ns-"+strings.Repeat("0", 16), true)
-	if strings.HasPrefix(outcome.Refused, makeService+":") {
+	switch {
+	case strings.HasPrefix(outcome.Refused, makeService+":"):
 		outcome.Made = nil
+	case outcome.Refused != "":
+		err = errors.Join(err, fmt.Errorf("%s: the service was never tried, because the role was refused what is its own at %s", outcome.Thing, outcome.Refused))
 	}
 	return outcome, err
 }
@@ -131,6 +137,10 @@ func (w Workload) service(ctx context.Context, task Task, namespace string, else
 		thing += ", with Service Connect"
 	}
 	outcome, err := try(ctx, thing, steps...)
+	if notThere {
+		// No service was made, so there is none among what AWS let it make.
+		outcome.Made = slices.DeleteFunc(outcome.Made, func(made string) bool { return made == makeService })
+	}
 	if outcome.Allowed() {
 		outcome.Noted = noted
 	}
