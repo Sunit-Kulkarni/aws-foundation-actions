@@ -6,12 +6,12 @@
 // pushing to it: the registry creates it from a template of the
 // foundation's, which gives it the policy that says who pulls. The role
 // that pushes can do nothing else there: no repository made by a call, no
-// policy set, nothing deleted, and nothing under "<name>/release/".
+// policy set, no image deleted, and nothing under "<name>/release/".
 //
-// Unlike the workload package's trials, the push leaves something: the
-// repository it pushed to and one small image, which the role can't delete.
-// It is always the same repository and the same image, so a run adds a tag
-// and nothing more.
+// The one thing it deletes is a repository named "<name>/verify-…", which
+// is the check's: the foundation allows that so that a trial can push to a
+// repository that isn't there, see the push make it, and remove it. So a
+// trial leaves nothing behind, as the workload package's leave nothing.
 //
 // AWS and the registry are reached through the small interfaces here, so
 // that every test runs without them.
@@ -27,16 +27,23 @@ import (
 	"github.com/Sunit-Kulkarni/aws-foundation-actions/contract"
 )
 
-// The repositories the trials name. Pushed is the one a push creates and
-// leaves. Made starts the name of one a call would make, and Absent of one
-// that isn't there, for a policy that must not be set. Each of those two
-// ends with a mark drawn for the trial, so that neither is ever a
-// repository someone has: a role that is wrongly allowed must change
-// nothing real.
+// What starts the names of the repositories the trials use. Each but
+// Release ends with a mark drawn for the trial, so that none is ever a
+// repository someone has.
 const (
-	Pushed = "verify-push"
-	Made   = "verify-made"
-	Absent = "verify-absent"
+	// Check starts the name of a repository that is the check's: the role
+	// may delete one so named, and no other. The foundation's policy for
+	// the role names the same start.
+	Check = "verify"
+	// Made is a repository that a call would make. It is the check's, so
+	// that one wrongly made can be deleted.
+	Made = Check + "-made"
+	// Absent is a repository that isn't there and isn't the check's, for
+	// the calls that must be refused.
+	Absent = "absent"
+	// Release is the one repository under the release name: the role can
+	// delete nothing there, so the name is fixed and at most one is left.
+	Release = "verify-push"
 )
 
 // ECR is the part of AWS's client that the trials use.
@@ -64,11 +71,10 @@ type Registry struct {
 	App    contract.Application
 	ECR    ECR
 	Pusher Pusher
-	// Tag is the tag of this run's image. No earlier run may have used it:
-	// a repository's tags can't be pushed twice.
+	// Tag is the tag of this run's image.
 	Tag string
-	// Run marks the repositories that Made and Absent name, in place of
-	// eight characters drawn at random for each trial. A test sets it.
+	// Run marks the repositories the trials name, in place of eight
+	// characters drawn at random for each trial. A test sets it.
 	Run string
 }
 

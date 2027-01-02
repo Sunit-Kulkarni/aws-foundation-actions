@@ -91,13 +91,12 @@ Trials of what the role that pushes an application's images may do in the regist
 
 | Trial | Does |
 | --- | --- |
-| `TryPush` | Pushes a small image to `<name>/verify-push`, which the push creates, then another under the same tag, which must be turned away, and reads that the tag still names the first |
+| `TryPush` | Pushes a small image to `<name>/verify-<mark>`, which the push has to make, then another under the same tag, which must be turned away, reads that the tag still names the first, and deletes the repository |
 | `TryPushRelease` | Pushes to `<name>/release/verify-push` |
 | `TryCreate` | Makes `<name>/verify-made-<mark>` by a call, and deletes it |
-| `TrySetPolicy` | One call on `<name>/verify-absent-<mark>`, which isn't there: the mark is drawn at random |
-| `TryDeleteRepository`, `TryDeleteImage` | One call each on `<name>/verify-push`, made so that it deletes nothing if allowed |
+| `TrySetPolicy`, `TryDeleteRepository`, `TryDeleteImage` | One call each on `<name>/absent-<mark>`, which isn't there and isn't the check's |
 
-- **The push leaves the repository and the image.** The role can't delete them. It is the same repository and image every time.
+- **A trial leaves nothing behind,** as the workload package's don't. The role may delete a repository named `<name>/verify-…`, which is what the marks start with.
 - **`OCI` pushes through the registry's address,** with the requests any tool that pushes makes. Every request goes through one place, which sends the job's token to the registry's address over TLS and nowhere else, and follows no redirect. It notes every request that wrote, so a push says what it had written however far it got, and every trial counts that.
 
 Tests use fakes. None of it has run against AWS.

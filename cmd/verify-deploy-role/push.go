@@ -36,8 +36,7 @@ var tag = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$`)
 // checked the job is signed in to.
 //
 // The image's tag is the session's name, which the workflow makes from the
-// run and its attempt: no two runs share one, and a tag can't be pushed
-// twice.
+// run and its attempt.
 func push(ctx context.Context, runner *gha.Runner, connect func(context.Context) (account, error), refusals bool) error {
 	app, err := contract.NewApplication(runner.Getenv("APPLICATION"))
 	if err != nil {
@@ -77,15 +76,17 @@ func push(ctx context.Context, runner *gha.Runner, connect func(context.Context)
 //
 // A repository is made by a push and by nothing else, so that it gets the
 // foundation's template, and with it the policy that says who pulls. So
-// the role may not make one by a call, nor set a policy. It deletes
-// nothing. And what is under the release name is for a role that promotes.
+// the role may not make one by a call, nor set a policy. It deletes no
+// image, and no repository but one named as the check's, which is how the
+// push's own repository is removed. And what is under the release name is
+// for a role that promotes.
 func pushRows(p pushes, expected expect) []row {
 	return []row{
-		{"An image pushed, which makes the repository, and its tag pushed again", expected, p.TryPush},
+		{"An image pushed to a new repository, its tag pushed again, and the repository removed", expected, p.TryPush},
 		{"An image pushed under the release name", refused, p.TryPushRelease},
 		{"A repository made by a call", refused, p.TryCreate},
 		{"A repository's policy set", refused, p.TrySetPolicy},
-		{"A repository deleted", refused, p.TryDeleteRepository},
+		{"A repository deleted that isn't the check's", refused, p.TryDeleteRepository},
 		{"An image deleted", refused, p.TryDeleteImage},
 	}
 }

@@ -43,7 +43,7 @@ func TestItsOwnImagesAreTried(t *testing.T) {
 	}
 	for _, line := range []string{
 		"### Its own images",
-		"| An image pushed, which makes the repository, and its tag pushed again | allowed | allowed; a second image under the same tag was turned away | as expected |",
+		"| An image pushed to a new repository, its tag pushed again, and the repository removed | allowed | allowed; a second image under the same tag was turned away | as expected |",
 		"| An image pushed under the release name | refused | refused at make it: AccessDenied: not allowed on arn:aws:x:us-east-2:[account ID]:thing | as expected |",
 		"| A repository's policy set | refused | refused at",
 	} {
@@ -61,7 +61,7 @@ func TestItsOwnImagesAreTried(t *testing.T) {
 func TestAPushRoleWithTooLittleOrTooMuchFailsTheRun(t *testing.T) {
 	for trial, label := range map[string]string{
 		"push release": "An image pushed under the release name", "create": "A repository made by a call",
-		"set policy": "A repository's policy set", "delete repository": "A repository deleted", "delete image": "An image deleted",
+		"set policy": "A repository's policy set", "delete repository": "A repository deleted that isn't the check's", "delete image": "An image deleted",
 	} {
 		refuse := kept()
 		delete(refuse, trial)
@@ -73,7 +73,7 @@ func TestAPushRoleWithTooLittleOrTooMuchFailsTheRun(t *testing.T) {
 	}
 	refuse := kept()
 	refuse["push"] = true
-	if _, err := job(t, pusher(refuse), pushing, "push"); err == nil || !strings.Contains(err.Error(), "An image pushed, which makes the repository") {
+	if _, err := job(t, pusher(refuse), pushing, "push"); err == nil || !strings.Contains(err.Error(), "An image pushed to a new repository") {
 		t.Errorf("refused the push: %v", err)
 	}
 	s := pusher(kept())

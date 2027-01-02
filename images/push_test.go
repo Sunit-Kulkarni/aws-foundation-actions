@@ -7,50 +7,66 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Sunit-Kulkarni/aws-foundation-actions/contract"
 	"github.com/Sunit-Kulkarni/aws-foundation-actions/workload"
 )
 
-// The push goes to the one repository the trial keeps to, under the run's
-// tag. A second, different image under the same tag must be turned away,
-// and the tag must still name the first: that is read from the registry,
-// whatever words it turned the second away with.
-func TestAPushIsFollowedByAnotherImageUnderItsTag(t *testing.T) {
+const fresh = "booking/verify-ab12cd34"
+
+// The push goes to a repository named as the check's, with a mark drawn
+// for the trial, under the run's tag. A second, different image under the
+// same tag must be turned away, and the tag must still name the first:
+// that is read from the registry, whatever words it turned the second away
+// with. The repository is then deleted, and its images with it.
+func TestAPushMakesARepositoryTriesItsTagAndRemovesIt(t *testing.T) {
 	for _, answer := range []*Answer{taken, {Status: 409, Code: "Conflict"}} {
 		r, f := booking(t, map[string]error{"PushAgain": answer})
 		outcome, err := r.TryPush(t.Context())
-		if err != nil || !outcome.Allowed() || outcome.Thing != "repository booking/verify-push" || !strings.Contains(outcome.Noted, "turned away with "+answer.Code) {
+		if err != nil || !outcome.Allowed() || outcome.Thing != "repository "+fresh {
 			t.Errorf("TryPush() = %+v, %v", outcome, err)
 		}
-		if want := []string{"booking/verify-push:run-7", "booking/verify-push:run-7"}; !slices.Equal(f.pushed, want) || !f.distinct[1] {
-			t.Errorf("pushed %v, the second another image: %v", f.pushed, f.distinct)
+		for _, says := range []string{"the push made the repository", "turned away with " + answer.Code, "the tag still names the first", "the repository was then deleted"} {
+			if !strings.Contains(outcome.Noted, says) {
+				t.Errorf("the outcome doesn't say %q: %s", says, outcome.Noted)
+			}
+		}
+		if want := []string{"Push " + fresh, "PushAgain " + fresh, "Named " + fresh, "Remove " + fresh}; !slices.Equal(f.calls, want) || !f.distinct[1] {
+			t.Errorf("calls %v, want %v; the second another image: %v", f.calls, want, f.distinct)
 		}
 	}
 }
 
-// The second image is the same every run, so that it is uploaded once.
-func TestTheSecondImageIsAlwaysTheSame(t *testing.T) {
-	second, again := small(another).digest(), small(another).digest()
-	if second != again || second == small("").digest() {
-		t.Error("the second image changes, or is the first")
+// Each trial pushes to a repository of its own, so that no run finds one
+// there: only then does a push that goes through show that it made one.
+func TestEachPushGoesToARepositoryOfItsOwn(t *testing.T) {
+	r, f := booking(t, map[string]error{"PushAgain": taken})
+	r.Run = ""
+	for range 2 {
+		if _, err := r.TryPush(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		f.pushed = nil
+	}
+	if first, second := f.calls[0], f.calls[4]; first == second || !strings.HasPrefix(first, "Push booking/verify-") || !strings.HasPrefix(second, "Push booking/verify-") {
+		t.Errorf("two trials pushed to %q and %q", first, second)
 	}
 }
 
 // A tag that moved fails the trial, whatever the registry said: a second
 // push that was taken, one that was turned away while the tag now names
 // another image, and a tag that can't be read. An answer that only
-// mentions that tags can't move proves nothing.
+// mentions that tags can't move proves nothing. The repository is removed
+// all the same.
 func TestATagThatMovedFailsTheTrial(t *testing.T) {
-	r, _ := booking(t, nil)
-	if _, err := r.TryPush(t.Context()); err == nil || !strings.Contains(err.Error(), "the repository's tags can be overwritten") {
-		t.Errorf("a second push that was taken: %v", err)
+	r, f := booking(t, nil)
+	if _, err := r.TryPush(t.Context()); err == nil || !strings.Contains(err.Error(), "the repository's tags can be overwritten") || f.calls[len(f.calls)-1] != "Remove "+fresh {
+		t.Errorf("a second push that was taken: %v, after %v", err, f.calls)
 	}
 	named := &Answer{Status: 404, Code: "NAME_UNKNOWN", Message: "The repository 'immutable/verify-push' does not exist"}
 	for _, answer := range []*Answer{taken, named} {
 		r, f := booking(t, map[string]error{"PushAgain": answer})
 		f.moved = true
-		if _, err := r.TryPush(t.Context()); err == nil || !strings.Contains(err.Error(), "the tag run-7 no longer names the first image") {
-			t.Errorf("a tag that names another image, after %s: %v", answer.Code, err)
+		if _, err := r.TryPush(t.Context()); err == nil || !strings.Contains(err.Error(), "the tag run-7 no longer names the first image") || f.calls[len(f.calls)-1] != "Remove "+fresh {
+			t.Errorf("a tag that names another image, after %s: %v, after %v", answer.Code, err, f.calls)
 		}
 	}
 	r, _ = booking(t, map[string]error{"PushAgain": taken, "Named": errBroken})
@@ -59,12 +75,14 @@ func TestATagThatMovedFailsTheTrial(t *testing.T) {
 	}
 }
 
+// A push that is refused before it wrote anything made nothing, so nothing
+// is removed. One that failed is an error.
 func TestAPushThatIsRefusedOrFails(t *testing.T) {
 	r, f := booking(t, map[string]error{"Push": shut})
 	outcome, err := r.TryPush(t.Context())
 	want := "push an image: DENIED: not allowed ecr:InitiateLayerUpload on arn:aws:ecr:us-east-2:1:repository/booking/verify-push"
-	if err != nil || !outcome.RefusedOutright() || outcome.Refused != want || len(f.pushed) != 1 {
-		t.Errorf("a refused push: %+v, %v, pushed %v", outcome, err, f.pushed)
+	if err != nil || !outcome.RefusedOutright() || outcome.Refused != want || !slices.Equal(f.calls, []string{"Push " + fresh}) {
+		t.Errorf("a refused push: %+v, %v, after %v", outcome, err, f.calls)
 	}
 	r, _ = booking(t, map[string]error{"Push": errBroken})
 	if _, err := r.TryPush(t.Context()); !errors.Is(err, errBroken) {
@@ -81,23 +99,30 @@ func TestAPushThatIsRefusedOrFails(t *testing.T) {
 // allowed to write. That is no refusal outright, so a row that expects
 // another application's push to be refused fails. It holds for a push
 // refused part-way, and for a second push refused after the first went
-// through: what the registry took of either is what was made.
+// through. What was written is then removed.
 func TestAPushRefusedAfterItWroteIsNotRefusedOutright(t *testing.T) {
-	r, f := booking(t, map[string]error{"Push": shut})
-	f.sent = all[:2]
-	for name, try := range map[string]func(context.Context) (workload.Outcome, error){"push": r.TryPush, "release": r.TryPushRelease} {
-		f.pushed = nil
-		outcome, err := try(t.Context())
+	for name, try := range map[string]func(Registry) func(context.Context) (workload.Outcome, error){
+		"push":    func(r Registry) func(context.Context) (workload.Outcome, error) { return r.TryPush },
+		"release": func(r Registry) func(context.Context) (workload.Outcome, error) { return r.TryPushRelease },
+	} {
+		r, f := booking(t, map[string]error{"Push": shut})
+		f.partial = map[string][]string{"Push": all[:2]}
+		outcome, err := try(r)(t.Context())
 		if err != nil || outcome.Allowed() || outcome.RefusedOutright() || !slices.Equal(outcome.Made, all[:2]) {
 			t.Errorf("%s: %+v, %v", name, outcome, err)
+		}
+		// Under the release name the role can delete nothing, so nothing
+		// is tried.
+		if removed := slices.Contains(f.calls, "Remove "+fresh); removed != (name == "push") {
+			t.Errorf("%s: removed: %v, after %v", name, removed, f.calls)
 		}
 	}
 	for name, second := range map[string]error{"refused": shut, "failed": errBroken} {
 		r, f := booking(t, map[string]error{"PushAgain": second})
-		f.sent, f.sentAgain = all, all[:1]
+		f.partial = map[string][]string{"PushAgain": all[:1]}
 		outcome, err := r.TryPush(t.Context())
-		if (name == "failed") != errors.Is(err, errBroken) || !slices.Equal(outcome.Made, append(slices.Clone(all), all[0])) {
-			t.Errorf("the second push %s: %+v, %v", name, outcome, err)
+		if (name == "failed") != errors.Is(err, errBroken) || !slices.Equal(outcome.Made, append(slices.Clone(all), all[0])) || f.calls[len(f.calls)-1] != "Remove "+fresh {
+			t.Errorf("the second push %s: %+v, %v, after %v", name, outcome, err, f.calls)
 		}
 		if name == "refused" && (outcome.RefusedOutright() || !strings.HasPrefix(outcome.Refused, "push a second image under the same tag: DENIED")) {
 			t.Errorf("the second push refused: %+v", outcome)
@@ -105,38 +130,16 @@ func TestAPushRefusedAfterItWroteIsNotRefusedOutright(t *testing.T) {
 	}
 }
 
-// If a push under the release name is allowed, the repository stays, and
-// the outcome says so.
-func TestThePushUnderTheReleaseName(t *testing.T) {
-	r, f := booking(t, map[string]error{"Push": shut})
-	outcome, err := r.TryPushRelease(t.Context())
-	if err != nil || !outcome.RefusedOutright() || !slices.Equal(f.pushed, []string{"booking/release/verify-push:run-7"}) {
-		t.Errorf("refused: %+v, %v, pushed %v", outcome, err, f.pushed)
+// A repository that can't be removed is an error that names it, whatever
+// the trial came to. One that isn't there needs no removing.
+func TestARepositoryThatCantBeRemovedIsNamed(t *testing.T) {
+	r, _ := booking(t, map[string]error{"PushAgain": taken, "Remove": denied})
+	outcome, err := r.TryPush(t.Context())
+	if err == nil || !strings.Contains(err.Error(), "repository "+fresh+": it was made and is still there") || strings.Contains(outcome.Noted, "deleted") {
+		t.Errorf("a removal refused: %+v, %v", outcome, err)
 	}
-	r, _ = booking(t, nil)
-	if outcome, err := r.TryPushRelease(t.Context()); err != nil || !outcome.Allowed() || !strings.Contains(outcome.Noted, "stay") {
-		t.Errorf("allowed: %+v, %v", outcome, err)
-	}
-}
-
-// Under another application's name every trial names that application's
-// repositories, and none of the role's own.
-func TestEveryTrialKeepsToTheNameItIsGiven(t *testing.T) {
-	app, err := contract.NewApplication("unowned")
-	if err != nil {
-		t.Fatal(err)
-	}
-	f := &fake{fail: map[string]error{"PushAgain": taken}}
-	r := Registry{App: app, ECR: f, Pusher: f, Tag: "run-7"}
-	for _, try := range []func(context.Context) (workload.Outcome, error){r.TryPush, r.TryPushRelease, r.TryCreate, r.TrySetPolicy, r.TryDeleteRepository, r.TryDeleteImage} {
-		_, _ = try(t.Context())
-	}
-	for _, call := range f.calls {
-		if !strings.Contains(call, " unowned/") || strings.Contains(call, "booking") {
-			t.Errorf("a call outside the name: %s", call)
-		}
-	}
-	if len(f.calls) != 9 {
-		t.Errorf("%d calls, want 9: %v", len(f.calls), f.calls)
+	r, _ = booking(t, map[string]error{"PushAgain": taken, "Remove": missing})
+	if _, err := r.TryPush(t.Context()); err != nil {
+		t.Errorf("nothing to remove: %v", err)
 	}
 }

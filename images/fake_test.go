@@ -15,7 +15,6 @@ var (
 	// all are the parts of a push that went through.
 	all       = []string{"open an upload for the layer", "upload the layer", "open an upload for the config", "upload the config", "tag the image"}
 	denied    = &smithy.GenericAPIError{Code: "AccessDeniedException", Message: "User: arn:aws:sts::1:assumed-role/r/s is not authorized to perform: ecr:Thing on resource: arn:aws:ecr:us-east-2:1:repository/booking/x"}
-	notEmpty  = &smithy.GenericAPIError{Code: "RepositoryNotEmptyException", Message: "The repository cannot be deleted because it still contains images"}
 	missing   = &smithy.GenericAPIError{Code: "RepositoryNotFoundException", Message: "The repository with name 'booking/verify-absent' does not exist"}
 	errBroken = errors.New("the network is down")
 	shut      = &Answer{Status: 403, Code: "DENIED", Message: "User: arn:aws:sts::1:assumed-role/r/s is not authorized to perform: ecr:InitiateLayerUpload on resource: arn:aws:ecr:us-east-2:1:repository/booking/verify-push"}
@@ -32,9 +31,9 @@ type fake struct {
 	pushed   []string
 	last     string
 	distinct []bool
-	// sent is what the first push says the registry took, and sentAgain
-	// the second.
-	sent, sentAgain []string
+	// partial is what a push that didn't go through says the registry
+	// took before, by call. One that went through took all.
+	partial map[string][]string
 	// first is the digest of the first image pushed, which the tag names
 	// unless moved says it names another.
 	first string
@@ -60,10 +59,14 @@ func (f *fake) Push(_ context.Context, repository, tag string, image Image) ([]s
 	if len(f.pushed) == 1 {
 		f.first = image.digest()
 	}
+	call := "Push"
 	if len(f.pushed) > 1 {
-		return f.sentAgain, f.answer("PushAgain", repository)
+		call = "PushAgain"
 	}
-	return f.sent, f.answer("Push", repository)
+	if err := f.answer(call, repository); err != nil {
+		return f.partial[call], err
+	}
+	return all, nil
 }
 
 func (f *fake) CreateRepository(_ context.Context, in *ecr.CreateRepositoryInput, _ ...func(*ecr.Options)) (*ecr.CreateRepositoryOutput, error) {
@@ -71,6 +74,10 @@ func (f *fake) CreateRepository(_ context.Context, in *ecr.CreateRepositoryInput
 }
 
 func (f *fake) DeleteRepository(_ context.Context, in *ecr.DeleteRepositoryInput, _ ...func(*ecr.Options)) (*ecr.DeleteRepositoryOutput, error) {
+	// A delete with force is a trial removing what it made.
+	if in.Force {
+		return &ecr.DeleteRepositoryOutput{}, f.answer("Remove", *in.RepositoryName)
+	}
 	return &ecr.DeleteRepositoryOutput{}, f.answer("DeleteRepository", *in.RepositoryName)
 }
 

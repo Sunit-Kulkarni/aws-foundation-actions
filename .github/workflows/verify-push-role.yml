@@ -22,8 +22,8 @@
 # must still pass the role: without one no sign-in is tried, and the run
 # shows nothing.
 #
-# It leaves one repository, <application>/verify-push, with one small image
-# and a tag for each run: the role can't delete what it pushed.
+# It pushes to a repository of its own, <application>/verify-<mark>, and
+# deletes it: the foundation lets the role delete a repository so named.
 name: Verify push role
 
 on:

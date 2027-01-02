@@ -59,7 +59,7 @@ go test ./...
 - [How it fits together](docs/architecture.md): from a caller's workflow down to a call to AWS
 - [go-checks](docs/go-checks.md): the workflow's inputs and what it runs
 - [verify-deploy-role](docs/verify-deploy-role.md): how to call it, what it checks, and its limits
-- [verify-push-role](docs/verify-push-role.md): the same for the role that pushes images, and what it leaves
+- [verify-push-role](docs/verify-push-role.md): the same for the role that pushes images
 - [Packages](docs/packages.md): what each Go package is for
 - [Pinning](docs/pinning.md): how to pin a version, and how Dependabot raises it
 - [Versions](docs/versions.md): what a version promises
