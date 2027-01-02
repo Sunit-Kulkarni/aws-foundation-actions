@@ -126,6 +126,27 @@ func (o of) RunOnce(_ context.Context, task workload.Task) (workload.Ran, error)
 	return ran, err
 }
 
+// in is the stub's trials of one application's images, in a registry.
+type in struct {
+	of
+	address, tag string
+}
+
+func (i in) TryPush(context.Context) (workload.Outcome, error) {
+	outcome, err := i.try("push", i.address, i.tag)
+	if outcome.Allowed() {
+		outcome.Noted = "a second image under the same tag was turned away"
+	}
+	return outcome, err
+}
+func (i in) TryPushRelease(context.Context) (workload.Outcome, error) { return i.try("push release") }
+func (i in) TryCreate(context.Context) (workload.Outcome, error)      { return i.try("create") }
+func (i in) TrySetPolicy(context.Context) (workload.Outcome, error)   { return i.try("set policy") }
+func (i in) TryDeleteRepository(context.Context) (workload.Outcome, error) {
+	return i.try("delete repository")
+}
+func (i in) TryDeleteImage(context.Context) (workload.Outcome, error) { return i.try("delete image") }
+
 // published is what the foundation publishes in an account with a front
 // door, for the application booking.
 func published() map[string]string {
@@ -172,6 +193,8 @@ func job(t *testing.T, s *stub, env map[string]string, args ...string) (string, 
 	err := run(t.Context(), args, runner, func(context.Context) (account, error) {
 		return account{region: "us-east-2", sts: s, store: s, trials: func(app contract.Application) trials {
 			return of{s, app.Name()}
+		}, pushes: func(app contract.Application, address, tag string) pushes {
+			return in{of{s, app.Name()}, address, tag}
 		}}, nil
 	})
 	return out.String(), err

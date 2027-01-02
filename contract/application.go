@@ -92,6 +92,23 @@ func (a Application) Repository(service string) (string, error) {
 	return a.name + "/" + service, nil
 }
 
+// ReleaseRepository is the name of the repository that holds the released
+// images of one of the application's services. The role that pushes is
+// refused there: a release is put there by a role that promotes.
+func (a Application) ReleaseRepository(service string) (string, error) {
+	if err := checkPart("repository", service); err != nil {
+		return "", err
+	}
+	return a.name + "/release/" + service, nil
+}
+
+// RegistryAddress is the address of an account's image registry in a
+// Region that serves IPv6 and IPv4. A task with IPv6 only can reach no
+// other, so it is the one address an image is named by.
+func RegistryAddress(account, region string) string {
+	return account + ".dkr-ecr." + region + ".on.aws"
+}
+
 // Tags are the tags that mark a resource as the application's.
 func (a Application) Tags() map[string]string {
 	return map[string]string{ApplicationTag: a.name}

@@ -1,17 +1,17 @@
 name: Verify deploy role
-description: Run one step of the check that an application's deploy role does what the foundation says. The job sets up Go and signs in to AWS first.
+description: Run one step of the check that an application's deploy role, or the role it pushes images with, does what the foundation says. The job sets up Go and signs in to AWS first.
 inputs:
   run:
-    description: "The step: sign-in, own, refusals or tasks"
+    description: "The step: sign-in, own, refusals or tasks; or, for the role that pushes images, push or push-refusals"
     required: true
   application:
     description: The application's name
     default: ""
   deploy-role:
-    description: The ARN of the application's deploy role. Every step checks that the job is this role.
+    description: The ARN of the role the job signed in as, the deploy role or the one that pushes images. Every step checks that the job is this role.
     default: ""
   role-session:
-    description: The session name given to the sign-in action
+    description: The session name given to the sign-in action. For push, also the tag of the image.
     default: ""
   expect-sign-in:
     description: What the sign-in is expected to be. allowed, refused, or none for a run with no role.

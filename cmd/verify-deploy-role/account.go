@@ -3,10 +3,13 @@ package main
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
+	"github.com/aws/aws-sdk-go-v2/service/ecr"
 	"github.com/aws/aws-sdk-go-v2/service/ecs"
 	elb "github.com/aws/aws-sdk-go-v2/service/elasticloadbalancingv2"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
@@ -15,6 +18,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sts"
 
 	"github.com/Sunit-Kulkarni/aws-foundation-actions/contract"
+	"github.com/Sunit-Kulkarni/aws-foundation-actions/images"
 	"github.com/Sunit-Kulkarni/aws-foundation-actions/signin"
 	"github.com/Sunit-Kulkarni/aws-foundation-actions/workload"
 )
@@ -28,6 +32,9 @@ type account struct {
 	store contract.Store
 	// trials returns the trials of one application's things.
 	trials func(contract.Application) trials
+	// pushes returns the trials of one application's images, in the
+	// registry at the address, with a tag for this run's image.
+	pushes func(app contract.Application, address, tag string) pushes
 }
 
 // connect reaches AWS with the credentials and the Region that the sign-in
@@ -50,6 +57,12 @@ func connect(ctx context.Context) (account, error) {
 			of := reached
 			of.App = app
 			return of
+		},
+		pushes: func(app contract.Application, address, tag string) pushes {
+			registry := ecr.NewFromConfig(cfg)
+			return images.Registry{App: app, ECR: registry, Tag: tag, Pusher: images.OCI{
+				Address: address, Tokens: registry, HTTP: &http.Client{Timeout: time.Minute},
+			}}
 		},
 	}, nil
 }

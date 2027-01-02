@@ -18,6 +18,8 @@ github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.96.4 h1:YO+MD01PcbjYIe1So
 github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs v1.96.4/go.mod h1:7xwLM5d916zShT27gvOL8LQZ6rWqnla+dXYfFxwToUw=
 github.com/aws/aws-sdk-go-v2/service/ec2 v1.358.3 h1:94BiT9WnKys5ei4dxF7JMN9e8y04eN8i+gYDBeiHqm4=
 github.com/aws/aws-sdk-go-v2/service/ec2 v1.358.3/go.mod h1:/LSjlTrbAp8ZY2C4owxsIXbbVGXzxgkeXQRHlbVNAnw=
+github.com/aws/aws-sdk-go-v2/service/ecr v1.72.6 h1:uyKb7BoY6gnITKCl54mTjOvhApS9dPZCVtEZkyXc60U=
+github.com/aws/aws-sdk-go-v2/service/ecr v1.72.6/go.mod h1:5emF7jc0nj9tak+cZdV+biyWUsmd3RXAQ8LwJpsodcc=
 github.com/aws/aws-sdk-go-v2/service/ecs v1.109.5 h1:HVnCMeCDJw6tFh7vvhAutBckHNec0gDOsDKvzL7A7C8=
 github.com/aws/aws-sdk-go-v2/service/ecs v1.109.5/go.mod h1:2tXYST75olP6tMkTzVbCjGtXxtMO2wSoCRjNVGkiAQ0=
 github.com/aws/aws-sdk-go-v2/service/elasticloadbalancingv2 v1.68.6 h1:SM/hk3DBWHkuW3rq8QggOquj9MaDRx5INJBTq//ljEE=

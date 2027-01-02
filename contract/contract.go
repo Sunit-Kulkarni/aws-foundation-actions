@@ -58,6 +58,11 @@ const (
 	TaskRole = "task"
 )
 
+// PushRole is the role an application's pipeline pushes its images with.
+// The foundation makes it in the account that holds the images, and not in
+// the ones the application deploys to, so it is none of Roles.
+const PushRole = "push"
+
 // roles are the roles in the order the foundation makes them. The list
 // decides which parameters a read requires, so no caller can change it.
 var roles = []string{DeployRole, ExecutionRole, MigrateExecutionRole, TaskRole}

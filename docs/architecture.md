@@ -11,8 +11,11 @@ caller's workflow            a few lines, pinned by commit SHA
                  ├─ contract   the foundation's names and parameters
                  ├─ signin     is the job the role it asked for?
                  ├─ workload   make one thing, remove it, report AWS's answer
+                 ├─ images     push an image, and try what a push role must be refused
                  └─ gha        outputs, the job's summary, errors
 ```
+
+`verify-push-role.yml` is the same shape, with the same action and command and other steps.
 
 `go-checks` is simpler: a reusable workflow whose steps call Go's own tools.
 
