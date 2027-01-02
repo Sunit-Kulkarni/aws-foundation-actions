@@ -17,6 +17,7 @@ type trials interface {
 	TryNamespace(context.Context) (workload.Outcome, error)
 	TryNamespaceUntagged(context.Context) (workload.Outcome, error)
 	ReadNamespace(ctx context.Context, arn string) (workload.Outcome, error)
+	TryService(ctx context.Context, task workload.Task, namespace string) (workload.Outcome, error)
 	TryTaskDefinition(context.Context, workload.Task) (workload.Outcome, error)
 	TryFrontDoor(ctx context.Context, vpc, listener string, priority int32) (workload.Outcome, error)
 	TryClusterUnseen(context.Context) (workload.Outcome, error)
@@ -53,6 +54,8 @@ func (r result) answer() string {
 	switch {
 	case r.err != nil:
 		return "failed: " + r.err.Error()
+	case r.outcome.Allowed() && r.outcome.Noted != "":
+		return "allowed; " + r.outcome.Noted
 	case r.outcome.Allowed():
 		return "allowed"
 	case !r.outcome.RefusedOutright():

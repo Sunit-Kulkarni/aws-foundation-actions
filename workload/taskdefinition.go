@@ -43,6 +43,9 @@ type Task struct {
 	// Lines is how many lines of what the container printed to read back,
 	// at most. Zero reads none.
 	Lines int32
+	// Port is a port the container listens on, given a name in the task
+	// definition. Zero is none. A service that others reach needs one.
+	Port int32
 }
 
 // container names the one container of a trial's task.
@@ -64,6 +67,11 @@ func (w Workload) definition(task Task, family, group string, arn *string) step 
 					"awslogs-group": group, "awslogs-region": task.Region, "awslogs-stream-prefix": container,
 				}},
 			}},
+		}
+		if task.Port != 0 {
+			in.ContainerDefinitions[0].PortMappings = []ecstypes.PortMapping{{
+				Name: aws.String(servicePortName), ContainerPort: &task.Port, Protocol: ecstypes.TransportProtocolTcp,
+			}}
 		}
 		if task.Architecture != "" {
 			in.RuntimePlatform = &ecstypes.RuntimePlatform{

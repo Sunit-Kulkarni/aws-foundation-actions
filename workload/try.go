@@ -25,6 +25,9 @@ type Outcome struct {
 	// was still allowed its first, and a caller that expects a refusal has
 	// to know that.
 	Made []string
+	// Noted is something a trial that was allowed learned on the way, for
+	// a person to read. Most trials note nothing.
+	Noted string
 }
 
 // RefusedOutright says whether AWS refused the trial before it made

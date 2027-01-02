@@ -74,6 +74,14 @@ var trials = map[string]trial{
 		// cluster it runs in can't be deleted.
 		leaves: "DescribeTasks",
 	},
+	"service": {
+		run:   func(w Workload, ctx context.Context) (Outcome, error) { return w.TryService(ctx, migration, "") },
+		thing: "service booking-try-ab12",
+		calls: []string{"DescribeClusters", "CreateCluster", "RegisterTaskDefinition", "CreateService"},
+		undoes: map[string]string{
+			"CreateCluster": "DeleteCluster", "RegisterTaskDefinition": "DeregisterTaskDefinition", "CreateService": "DeleteService",
+		},
+	},
 	"front door": {
 		run: func(w Workload, ctx context.Context) (Outcome, error) {
 			return w.TryFrontDoor(ctx, "vpc-1", "arn:listener", 40000)

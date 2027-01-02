@@ -98,3 +98,33 @@ func (f *fake) GetLogEvents(ctx context.Context, in *cloudwatchlogs.GetLogEvents
 	}
 	return out, nil
 }
+
+// counted is the namespace's count of services at this look.
+func (f *fake) counted() *int32 {
+	f.namespaceLooks++
+	if f.namespaceLooks <= f.servicesLate {
+		return aws.Int32(0)
+	}
+	return &f.services
+}
+
+func (f *fake) CreateService(ctx context.Context, in *ecs.CreateServiceInput, _ ...func(*ecs.Options)) (*ecs.CreateServiceOutput, error) {
+	return &ecs.CreateServiceOutput{}, f.call(ctx, "CreateService", in)
+}
+
+// DeleteService answers with a service that is gone, or one that drains.
+func (f *fake) DeleteService(ctx context.Context, in *ecs.DeleteServiceInput, _ ...func(*ecs.Options)) (*ecs.DeleteServiceOutput, error) {
+	status := "INACTIVE"
+	if f.drains > 0 {
+		status = "DRAINING"
+	}
+	return &ecs.DeleteServiceOutput{Service: &ecstypes.Service{Status: &status}}, f.call(ctx, "DeleteService", in)
+}
+
+func (f *fake) DescribeServices(ctx context.Context, in *ecs.DescribeServicesInput, _ ...func(*ecs.Options)) (*ecs.DescribeServicesOutput, error) {
+	status := "INACTIVE"
+	if f.drainLooks++; f.drainLooks < f.drains {
+		status = "DRAINING"
+	}
+	return &ecs.DescribeServicesOutput{Services: []ecstypes.Service{{Status: &status}}}, f.call(ctx, "DescribeServices", in)
+}

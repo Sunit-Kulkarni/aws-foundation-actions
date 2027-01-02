@@ -76,6 +76,13 @@ func (o of) TryCluster(context.Context) (workload.Outcome, error)   { return o.t
 func (o of) TryLogGroup(context.Context) (workload.Outcome, error)  { return o.try("log group") }
 func (o of) TrySecret(context.Context) (workload.Outcome, error)    { return o.try("secret") }
 func (o of) TryNamespace(context.Context) (workload.Outcome, error) { return o.try("namespace") }
+func (o of) TryService(_ context.Context, task workload.Task, namespace string) (workload.Outcome, error) {
+	outcome, err := o.try(strings.TrimSpace("service "+namespace), strings.Join(task.Subnets, "+"), strings.Join(task.SecurityGroups, "+"))
+	if namespace != "" && outcome.Allowed() {
+		outcome.Noted = "the namespace then held 1 of Cloud Map's services"
+	}
+	return outcome, err
+}
 func (o of) TryNamespaceUntagged(context.Context) (workload.Outcome, error) {
 	return o.try("untagged namespace")
 }

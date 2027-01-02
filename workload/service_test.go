@@ -1,0 +1,107 @@
+package workload
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/ecs"
+	"github.com/aws/aws-sdk-go-v2/service/servicediscovery"
+)
+
+const ownNamespace = "arn:aws:servicediscovery:us-east-2:1:namespace/ns-9"
+
+// A service with Service Connect names the application's namespace and a
+// named port of its task definition, asks for no tasks, and notes what the
+// namespace then held. Cloud Map is asked again until it counts a service.
+func TestAServiceWithServiceConnect(t *testing.T) {
+	w, f := booking(t)
+	f.services, f.servicesLate = 1, 2
+	outcome, err := w.TryService(t.Context(), migration, ownNamespace)
+	if err != nil || !outcome.Allowed() || outcome.Thing != "service booking-try-ab12, with Service Connect" {
+		t.Fatalf("outcome %+v, %v", outcome, err)
+	}
+	if outcome.Noted != "the namespace then held 1 of Cloud Map's services" {
+		t.Errorf("noted %q", outcome.Noted)
+	}
+	want := []string{
+		"DescribeClusters", "CreateCluster", "RegisterTaskDefinition", "CreateService", "GetNamespace", "GetNamespace", "GetNamespace",
+		"DeleteService", "DeregisterTaskDefinition", "DeleteCluster",
+	}
+	if !slices.Equal(f.calls, want) {
+		t.Errorf("called %v, want %v", f.calls, want)
+	}
+	made := f.asked["CreateService"].(*ecs.CreateServiceInput)
+	connect := made.ServiceConnectConfiguration
+	if *made.Cluster != "booking" || *made.ServiceName != "booking-try-ab12" || aws.ToInt32(made.DesiredCount) != 0 || !connect.Enabled || *connect.Namespace != ownNamespace {
+		t.Errorf("service: %+v, %+v", made, connect)
+	}
+	if s := connect.Services[0]; *s.PortName != "http" || *s.DiscoveryName != "booking-try-ab12" || *s.ClientAliases[0].Port != 8080 {
+		t.Errorf("its Service Connect service: %+v", s)
+	}
+	network := made.NetworkConfiguration.AwsvpcConfiguration
+	if !slices.Equal(network.Subnets, migration.Subnets) || !slices.Equal(network.SecurityGroups, migration.SecurityGroups) || network.AssignPublicIp != "DISABLED" {
+		t.Errorf("its network: %+v", network)
+	}
+	ports := f.asked["RegisterTaskDefinition"].(*ecs.RegisterTaskDefinitionInput).ContainerDefinitions[0].PortMappings
+	if len(ports) != 1 || *ports[0].Name != "http" || *ports[0].ContainerPort != 8080 {
+		t.Errorf("the task definition's ports: %+v", ports)
+	}
+	if got := f.asked["GetNamespace"].(*servicediscovery.GetNamespaceInput); *got.Id != "ns-9" {
+		t.Errorf("the namespace was read by %q", *got.Id)
+	}
+	if gone := f.asked["DeleteService"].(*ecs.DeleteServiceInput); *gone.Cluster != "booking" || *gone.Service != "booking-try-ab12" || !aws.ToBool(gone.Force) {
+		t.Errorf("its removal: %+v", gone)
+	}
+}
+
+// A namespace that never counts a service is an answer too, after half a
+// minute of looks. A plain service names no namespace and reads none.
+func TestAServiceThatCloudMapNeverCounts(t *testing.T) {
+	w, f := booking(t)
+	outcome, err := w.TryService(t.Context(), migration, ownNamespace)
+	if err != nil || outcome.Noted != "the namespace then held 0 of Cloud Map's services" || f.namespaceLooks != serviceLooks {
+		t.Errorf("outcome %+v, %v, after %d looks", outcome, err, f.namespaceLooks)
+	}
+	w, f = booking(t)
+	outcome, err = w.TryService(t.Context(), migration, "")
+	if err != nil || outcome.Noted != "" || slices.Contains(f.calls, "GetNamespace") {
+		t.Errorf("plain: outcome %+v, %v, calls %v", outcome, err, f.calls)
+	}
+	if made := f.asked["CreateService"].(*ecs.CreateServiceInput); made.ServiceConnectConfiguration != nil {
+		t.Errorf("plain: it names Service Connect: %+v", made.ServiceConnectConfiguration)
+	}
+}
+
+// A refusal to read the namespace is the outcome, with the service made
+// before it, and notes nothing. The service is still removed.
+func TestAServiceWhoseNamespaceCantBeRead(t *testing.T) {
+	w, f := booking(t)
+	f.fail["GetNamespace"] = code("AccessDeniedException")
+	outcome, err := w.TryService(t.Context(), migration, ownNamespace)
+	if err != nil || outcome.Allowed() || outcome.RefusedOutright() || outcome.Noted != "" || !strings.HasPrefix(outcome.Refused, "count the namespace's services") {
+		t.Errorf("outcome %+v, %v", outcome, err)
+	}
+	if !slices.Contains(f.calls, "DeleteService") || !slices.Contains(f.calls, "DeleteCluster") {
+		t.Errorf("not removed: %v", f.calls)
+	}
+}
+
+// A deleted service that drains is waited for before its cluster is
+// deleted. One that never lets go is an error that says so.
+func TestADeletedServiceIsWaitedFor(t *testing.T) {
+	w, f := booking(t)
+	f.drains = 3
+	if _, err := w.TryService(t.Context(), migration, ""); err != nil || f.drainLooks != 3 {
+		t.Errorf("%v, after %d looks", err, f.drainLooks)
+	}
+	if last := f.calls[len(f.calls)-1]; last != "DeleteCluster" {
+		t.Errorf("the last call was %s", last)
+	}
+	w, f = booking(t)
+	f.drains = 99
+	if _, err := w.TryService(t.Context(), migration, ""); err == nil || !strings.Contains(err.Error(), "still draining") || !strings.Contains(err.Error(), "still there") {
+		t.Errorf("never gone: %v", err)
+	}
+}
