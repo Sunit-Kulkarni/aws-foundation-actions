@@ -56,30 +56,31 @@ func (w Workload) TryService(ctx context.Context, task Task, namespace string) (
 //
 // AWS doesn't say whether it decides the permission before it looks for
 // the namespace. If it looks first, a role that is held is told the same,
-// and is reported as allowed: the trial can be wrong that way and never
-// the other.
+// and is reported as allowed.
+//
+// A refusal says the role may not name this one namespace, and no more. A
+// role allowed its own namespace and one other that exists is refused
+// here too: what it is allowed is in its policy, not in this answer.
 //
 // The cluster and the task definition it makes first are the role's own,
-// so they don't count against a refusal of the service. A refusal of one
-// of those is an error and no answer: the service was never tried, so
-// nothing is known about the namespace.
+// and are in what the outcome lists as made. The refusal that answers is
+// the one at MakeService. A refusal before it is an error and no answer:
+// the service was never tried, so nothing is known about the namespace.
 func (w Workload) TryServiceElsewhere(ctx context.Context, task Task, own string) (Outcome, error) {
 	end := strings.LastIndex(own, ":namespace/")
 	if end < 0 {
 		return Outcome{}, errors.New("the application's namespace is not the ARN of a namespace")
 	}
 	outcome, err := w.service(ctx, task, own[:end]+":namespace/ns-"+strings.Repeat("0", 16), true)
-	switch {
-	case strings.HasPrefix(outcome.Refused, makeService+":"):
-		outcome.Made = nil
-	case outcome.Refused != "":
+	if outcome.Refused != "" && !strings.HasPrefix(outcome.Refused, MakeService+":") {
 		err = errors.Join(err, fmt.Errorf("%s: the service was never tried, because the role was refused what is its own at %s", outcome.Thing, outcome.Refused))
 	}
 	return outcome, err
 }
 
-// makeService names the step that makes a trial's service.
-const makeService = "make the service"
+// MakeService names the step that makes a trial's service, which starts
+// the Refused of an outcome that was refused there.
+const MakeService = "make the service"
 
 // service is TryService. With elsewhere, the namespace isn't the
 // application's own and may not exist: being told so is an answer, with
@@ -91,7 +92,7 @@ func (w Workload) service(ctx context.Context, task Task, namespace string, else
 	}
 	task.Port = servicePort
 	cluster, definition, noted, notThere := w.App.Cluster(), "", "", false
-	steps := append(w.cluster(), w.definition(task, family, group, &definition), step{what: makeService, do: func(ctx context.Context) error {
+	steps := append(w.cluster(), w.definition(task, family, group, &definition), step{what: MakeService, do: func(ctx context.Context) error {
 		in := &ecs.CreateServiceInput{
 			Cluster: &cluster, ServiceName: &family, TaskDefinition: &definition,
 			DesiredCount: aws.Int32(0), LaunchType: ecstypes.LaunchTypeFargate,
@@ -139,7 +140,7 @@ func (w Workload) service(ctx context.Context, task Task, namespace string, else
 	outcome, err := try(ctx, thing, steps...)
 	if notThere {
 		// No service was made, so there is none among what AWS let it make.
-		outcome.Made = slices.DeleteFunc(outcome.Made, func(made string) bool { return made == makeService })
+		outcome.Made = slices.DeleteFunc(outcome.Made, func(made string) bool { return made == MakeService })
 	}
 	if outcome.Allowed() {
 		outcome.Noted = noted

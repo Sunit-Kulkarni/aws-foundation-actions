@@ -54,7 +54,7 @@ Every trial removes what it made. A trial that fails, as opposed to being refuse
 
 ## What a green run doesn't show
 
-- **That AWS refuses another application's real namespace.** The namespace the run names doesn't exist, so that nothing can be made in someone else's. A role that isn't held to its own namespace is told the namespace isn't there, and the row reports that as allowed. If AWS looked for the namespace before it decided the permission, a role that is held would be reported as allowed too: the row can be wrong that way, and never the other.
+- **That the role is refused every namespace but its own.** The run names one namespace that isn't the role's, which doesn't exist, so that nothing can be made in someone else's. A refusal shows the role may not name that one. A role allowed its own namespace and one other real one would be refused here too: read its policy for what it is allowed. A role that isn't held is told the namespace isn't there, and the row reports that as allowed. If AWS looked for the namespace before it decided the permission, a role that is held would be reported as allowed too.
 - **That a service can't be moved into another namespace later.** Only making a service is tried, not updating one.
 - **That a task can use Service Connect.** The run makes a service in the application's namespace with no tasks, so nothing starts: no image is pulled, no proxy runs, and no call goes from one service to another.
 - **What Service Connect put in the namespace.** The row says how many services Cloud Map counted there while the ECS service existed. AWS doesn't document whether a service without tasks is counted, so a count of 0 doesn't fail the run. Read the row.

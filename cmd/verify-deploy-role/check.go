@@ -109,7 +109,7 @@ func rows(w trials, found facts, expected expect) []row {
 		all = append(all, row{"A service without Service Connect, with no tasks", expected, func(ctx context.Context) (workload.Outcome, error) {
 			return w.TryService(ctx, found.task, "")
 		}})
-		all = append(all, row{"A service in a namespace that isn't its own", refused, func(ctx context.Context) (workload.Outcome, error) {
+		all = append(all, row{"A service in a namespace that isn't its own", refusedAtService, func(ctx context.Context) (workload.Outcome, error) {
 			return w.TryServiceElsewhere(ctx, found.task, found.namespace)
 		}})
 	}

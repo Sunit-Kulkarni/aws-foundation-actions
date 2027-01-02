@@ -32,6 +32,10 @@ type expect string
 const (
 	allowed expect = "allowed"
 	refused expect = "refused"
+	// refusedAtService is for a trial that first makes things that are
+	// the role's own: the refusal is expected where it makes the service,
+	// and not before anything was made.
+	refusedAtService expect = "refused at the service"
 )
 
 // row is one thing tried, and what AWS is expected to answer.
@@ -69,13 +73,16 @@ func (r result) answer() string {
 // whatever was expected: it says nothing about the role, and may have left
 // something behind. A refusal is as expected only if nothing was made
 // before it: a trial that made another application's target group and was
-// refused its rule was allowed too much.
+// refused its rule was allowed too much. A refusal expected at the service
+// comes after the role's own cluster and task definition.
 func (r result) passed() bool {
 	switch {
 	case r.err != nil:
 		return false
 	case r.expect == allowed:
 		return r.outcome.Allowed()
+	case r.expect == refusedAtService:
+		return strings.HasPrefix(r.outcome.Refused, workload.MakeService+":")
 	}
 	return r.outcome.RefusedOutright()
 }

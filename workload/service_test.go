@@ -120,14 +120,18 @@ func TestADeletedServiceIsWaitedFor(t *testing.T) {
 }
 
 // A service in a namespace that isn't the role's own names the role's own
-// ARN with another ID. A refusal of the service is outright, whatever of
-// the role's own was made first, and all of that is removed.
+// ARN with another ID. A refusal of the service is at MakeService, after
+// the role's own cluster and task definition, and all of that is removed.
 func TestAServiceInANamespaceThatIsntItsOwn(t *testing.T) {
 	w, f := booking(t)
 	f.fail["CreateService"] = code("AccessDeniedException")
 	outcome, err := w.TryServiceElsewhere(t.Context(), migration, ownNamespace)
-	if err != nil || !outcome.RefusedOutright() || !strings.HasPrefix(outcome.Refused, "make the service: AccessDeniedException") {
+	if err != nil || !strings.HasPrefix(outcome.Refused, MakeService+": AccessDeniedException") {
 		t.Fatalf("outcome %+v, %v", outcome, err)
+	}
+	// What was made before the refusal is the role's own, and is listed.
+	if want := []string{"make the cluster", "register the task definition"}; !slices.Equal(outcome.Made, want) {
+		t.Errorf("made %v, want %v", outcome.Made, want)
 	}
 	if outcome.Thing != "service booking-try-ab12, in a namespace that isn't its own" {
 		t.Errorf("thing %q", outcome.Thing)

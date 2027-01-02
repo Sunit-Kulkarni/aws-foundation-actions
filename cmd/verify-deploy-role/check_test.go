@@ -38,7 +38,7 @@ func TestItsOwnThingsAreTriedAndAllowed(t *testing.T) {
 		"| The Cloud Map namespace the foundation made, read | allowed | allowed | as expected |",
 		"| A service in its namespace, with Service Connect and no tasks | allowed | allowed; the namespace then held 1 of Cloud Map's services | as expected |",
 		"| A service without Service Connect, with no tasks | allowed | allowed | as expected |",
-		"| A service in a namespace that isn't its own | refused | refused at make it: AccessDenied: not allowed on arn:aws:x:us-east-2:[account ID]:thing | as expected |",
+		"| A service in a namespace that isn't its own | refused at the service | allowed to make the cluster, and to register the task definition; then refused at make the service: AccessDenied: not allowed | as expected |",
 	} {
 		if !strings.Contains(out, line) {
 			t.Errorf("the summary lacks %q:\n%s", line, out)
@@ -96,7 +96,7 @@ func TestAServiceInAnothersNamespaceFailsTheRun(t *testing.T) {
 	delete(refuse, "service elsewhere")
 	const label = "A service in a namespace that isn't its own"
 	out, err := job(t, &stub{refuse: refuse}, booking, "own")
-	if err == nil || !strings.Contains(err.Error(), label) || !strings.Contains(out, "| "+label+" | refused | allowed | **not as expected** |") {
+	if err == nil || !strings.Contains(err.Error(), label) || !strings.Contains(out, "| "+label+" | refused at the service | allowed | **not as expected** |") {
 		t.Errorf("%v\n%s", err, out)
 	}
 }

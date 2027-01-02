@@ -18,7 +18,9 @@ A role must be refused a service in a namespace that isn't its own.
 
 ### Not shown by it
 
-Whether AWS decides the permission before it looks for the namespace isn't documented. If it looks first, a role that is held is reported as allowed: the row can fail a role that is right, and can't pass one that is wrong. Updating a service isn't tried.
+- **That no other namespace is allowed.** The row names one namespace that isn't the role's. A role allowed its own and one other real namespace is refused there too, and passes.
+- **Which AWS does first.** Whether it decides the permission before it looks for the namespace isn't documented. If it looks first, a role that is held is reported as allowed, and the row fails a role that is right.
+- **Updating a service,** which isn't tried.
 
 ## v0.4.1
 
