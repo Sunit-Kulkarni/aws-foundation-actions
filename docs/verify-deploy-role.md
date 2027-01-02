@@ -2,7 +2,7 @@
 
 Checks the role an application's pipeline deploys with: that the job is let in or kept out as expected, that the role is allowed the application's own things, and that it is refused another application's.
 
-**Status:** run against AWS from an application's repository, with `v0.4.1`: the sign-in, each of the role's own things, the namespace the foundation made, a service with no tasks in it, and each refusal. A sign-in from a branch and one from another repository were refused. Not yet shown there: the tasks, and a running task that uses Service Connect.
+**Status:** run against AWS from an application's repository, with `v0.5.0`: the sign-in, each of the role's own things, the namespace the foundation made, a service with no tasks in it, a service refused in a namespace that isn't the role's, and each refusal. A sign-in from a branch and one from another repository were refused. Not yet shown there: the tasks, and a running task that uses Service Connect.
 
 ## Calling it
 
@@ -14,7 +14,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: <owner>/aws-foundation-actions/.github/workflows/verify-deploy-role.yml@b4c1a86d1947fb6ac1f3534cbb9fb5003ab19935 # v0.4.1
+    uses: <owner>/aws-foundation-actions/.github/workflows/verify-deploy-role.yml@eb0d7aff5526e5f600ab6631cd4fc8c49a77e787 # v0.5.0
     with:
       application: <name>
       environment: staging
@@ -54,7 +54,7 @@ Every trial removes what it made. A trial that fails, as opposed to being refuse
 
 ## What a green run doesn't show
 
-- **That the role is refused every namespace but its own.** The run names one namespace that isn't the role's, which doesn't exist, so that nothing can be made in someone else's. A refusal shows the role may not name that one. A role allowed its own namespace and one other real one would be refused here too: read its policy for what it is allowed. A role that isn't held is told the namespace isn't there, and the row reports that as allowed. If AWS looked for the namespace before it decided the permission, a role that is held would be reported as allowed too.
+- **That the role is refused every namespace but its own.** The run names one namespace that isn't the role's, which doesn't exist, so that nothing can be made in someone else's. A refusal shows the role may not name that one. A role allowed its own namespace and one other real one would be refused here too: read its policy for what it is allowed. A role that isn't held is told the namespace isn't there, and the row reports that as allowed. In a run on 1 January 2027 a role that is held was refused, so AWS decided the permission before it looked for the namespace. That order is AWS's and isn't written down by it: if it were ever the other way round, a role that is held would be reported as allowed too.
 - **That a service can't be moved into another namespace later.** Only making a service is tried, not updating one.
 - **That a task can use Service Connect.** The run makes a service in the application's namespace with no tasks, so nothing starts: no image is pulled, no proxy runs, and no call goes from one service to another.
 - **What Service Connect put in the namespace.** The row says how many services Cloud Map counted there while the ECS service existed. AWS doesn't document whether a service without tasks is counted, so a count of 0 doesn't fail the run. Read the row.
