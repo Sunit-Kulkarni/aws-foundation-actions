@@ -61,42 +61,6 @@ func check(ctx context.Context, runner *gha.Runner, connect func(context.Context
 	return errors.Join(runner.Summary(markdown), failed, ctx.Err())
 }
 
-// facts are what the trials need to know of the account.
-type facts struct {
-	vpc string
-	// listener is the shared listener's ARN, or empty in an account
-	// without a front door.
-	listener string
-	priority int32
-	// namespace is the ARN of the application's own Cloud Map namespace,
-	// which the foundation made.
-	namespace string
-	// task names the application's own roles, whoever's name is tried.
-	task workload.Task
-}
-
-// read reads the facts from what the foundation publishes.
-func read(ctx context.Context, aws account, app contract.Application) (facts, error) {
-	network, err := contract.ReadNetwork(ctx, aws.store)
-	if err != nil {
-		return facts{}, err
-	}
-	given, err := app.Read(ctx, aws.store)
-	if err != nil {
-		return facts{}, err
-	}
-	found := facts{vpc: network.VPC, namespace: given.Namespace, task: workload.Task{
-		ExecutionRole: given.Roles[contract.ExecutionRole], TaskRole: given.Roles[contract.TaskRole],
-		Image: image, Region: aws.region,
-	}}
-	door, err := contract.ReadFrontDoor(ctx, aws.store)
-	if err != nil && !errors.Is(err, contract.ErrAbsent) {
-		return facts{}, err
-	}
-	found.listener = door.Listener
-	return found, nil
-}
-
 // rows are the trials of one application's things, each expected to be
 // answered the same way, but for the namespace.
 //
@@ -106,6 +70,10 @@ func read(ctx context.Context, aws account, app contract.Application) (facts, er
 // and of its own things it only reads the one the foundation made. Under
 // either name it must be refused one without a tag as well: a refusal of
 // a tagged one may be a refusal of the tagging alone.
+//
+// Of its own things it also makes a service with no tasks, once in its
+// namespace with ECS Service Connect and once without. AWS doesn't say
+// whether the first needs a permission in Cloud Map of the caller's.
 //
 // Where a refusal is expected, each creation is tried by itself. A trial
 // of several steps stops at the first that AWS refuses, so a refused look
@@ -132,6 +100,12 @@ func rows(w trials, found facts, expected expect) []row {
 	if expected == allowed {
 		all = append(all, row{"The Cloud Map namespace the foundation made, read", expected, func(ctx context.Context) (workload.Outcome, error) {
 			return w.ReadNamespace(ctx, found.namespace)
+		}})
+		all = append(all, row{"A service in its namespace, with Service Connect and no tasks", expected, func(ctx context.Context) (workload.Outcome, error) {
+			return w.TryService(ctx, found.task, found.namespace)
+		}})
+		all = append(all, row{"A service without Service Connect, with no tasks", expected, func(ctx context.Context) (workload.Outcome, error) {
+			return w.TryService(ctx, found.task, "")
 		}})
 	}
 	if found.listener == "" {

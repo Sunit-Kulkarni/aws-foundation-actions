@@ -70,6 +70,7 @@ Trials of what an application's role may do. Each makes one of the application's
 | `TryNamespaceUntagged` | A Cloud Map namespace with no tag |
 | `ReadNamespace` | Nothing: it reads the namespace the foundation made |
 | `TryFrontDoor` | A target group, and a tagged rule on the shared listener |
+| `TryService` | The cluster, a task definition, and a service with no tasks: in a namespace with ECS Service Connect, or plain. Nothing runs |
 | `TryTaskDefinition` | A task definition with the application's roles. Nothing runs |
 | `RunOnce` | A cluster, a log group and a task definition, and runs the task once on Fargate |
 | `TryClusterUnseen`, `TryRule` | One creation by itself, for a name that isn't the role's own: the cluster without a look first, and a rule on the shared listener without a target group |

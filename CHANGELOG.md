@@ -4,6 +4,25 @@ What changed in each release, newest first. A release's notes on GitHub are its 
 
 [docs/versions.md](docs/versions.md) says what a version promises. Before `v1.0.0`, a release whose second number rises may break a caller, and its entry says how under **Breaking**.
 
+## v0.4.0
+
+A service is tried, with ECS Service Connect in the application's namespace and without.
+
+### Breaking
+
+- **For Go callers, `workload.ECS` has three new methods:** `CreateService`, `DeleteService` and `DescribeServices`. A client or a fake of your own must have them. AWS's own client does.
+- **For Go callers, `workload.Task` has a new field, `Port`, and `workload.Outcome` a new field, `Noted`.** A literal written without field names no longer compiles: name its fields.
+- **The role must be allowed to make, describe and delete a service in its own cluster.** A role that isn't fails `own`, which didn't try one before.
+
+### Added
+
+- **`own` makes a service with no tasks, twice:** in the application's namespace with ECS Service Connect, and without. Both must be allowed. `workload.TryService` is the trial; it makes the cluster and a task definition first and removes all of it.
+- **A row can note what its trial learned.** The Service Connect row says how many services Cloud Map counted in the namespace while the ECS service existed.
+
+### Why
+
+AWS's documentation doesn't say whether the caller of `ecs:CreateService` needs a permission in Cloud Map for Service Connect, whether a service without tasks is put in the namespace, or whether deleting it cleans up. A run shows it.
+
 ## v0.3.0
 
 The foundation now makes each application's Cloud Map namespace, and the check follows it.

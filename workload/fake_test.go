@@ -40,7 +40,13 @@ type fake struct {
 	// namespace is the name of the namespace that is read, and
 	// namespaceARN its ARN.
 	namespace, namespaceARN string
-	pages                   []map[string]string
+	// services is how many services the namespace holds, from the look
+	// after servicesLate. drains is how many looks a deleted service is
+	// still draining for.
+	services                   int32
+	servicesLate, drains       int
+	namespaceLooks, drainLooks int
+	pages                      []map[string]string
 	// looks counts the looks at a task; it is running at the first and
 	// has stopped at the second, unless neverStops, and once it is asked
 	// to stop.
@@ -126,7 +132,7 @@ func (f *fake) CreateHttpNamespace(ctx context.Context, in *servicediscovery.Cre
 }
 
 func (f *fake) GetNamespace(ctx context.Context, in *servicediscovery.GetNamespaceInput, _ ...func(*servicediscovery.Options)) (*servicediscovery.GetNamespaceOutput, error) {
-	return &servicediscovery.GetNamespaceOutput{Namespace: &sdtypes.Namespace{Name: aws.String(f.namespace), Arn: aws.String(f.namespaceARN)}}, f.call(ctx, "GetNamespace", in)
+	return &servicediscovery.GetNamespaceOutput{Namespace: &sdtypes.Namespace{Name: aws.String(f.namespace), Arn: aws.String(f.namespaceARN), ServiceCount: f.counted()}}, f.call(ctx, "GetNamespace", in)
 }
 
 func (f *fake) DeleteNamespace(ctx context.Context, in *servicediscovery.DeleteNamespaceInput, _ ...func(*servicediscovery.Options)) (*servicediscovery.DeleteNamespaceOutput, error) {

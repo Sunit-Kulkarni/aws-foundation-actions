@@ -25,6 +25,7 @@ func TestItsOwnThingsAreTriedAndAllowed(t *testing.T) {
 	want := []string{
 		"booking: cluster", "booking: log group", "booking: secret", "booking: security group vpc-1", "booking: namespace", "booking: untagged namespace",
 		"booking: task definition arn:role/execution arn:role/task us-east-2", "booking: read namespace arn:namespace/ns-1",
+		"booking: service arn:namespace/ns-1 subnet-1+subnet-2 sg-app", "booking: service subnet-1+subnet-2 sg-app",
 		"booking: front door vpc-1 arn:listener 49000",
 	}
 	if !slices.Equal(s.tried, want) {
@@ -32,6 +33,8 @@ func TestItsOwnThingsAreTriedAndAllowed(t *testing.T) {
 	}
 	for _, line := range []string{"### Its own things", "| The ECS cluster | allowed | allowed | as expected |", "| A Cloud Map namespace with its tag, which only the foundation makes | refused | refused at make it: AccessDenied: not allowed on arn:aws:x:us-east-2:[account ID]:thing | as expected |",
 		"| The Cloud Map namespace the foundation made, read | allowed | allowed | as expected |",
+		"| A service in its namespace, with Service Connect and no tasks | allowed | allowed; the namespace then held 1 of Cloud Map's services | as expected |",
+		"| A service without Service Connect, with no tasks | allowed | allowed | as expected |",
 	} {
 		if !strings.Contains(out, line) {
 			t.Errorf("the summary lacks %q:\n%s", line, out)
@@ -49,8 +52,8 @@ func TestOneOfItsOwnThingsRefusedFailsTheRun(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "its own things: not as expected: A secret") || strings.Contains(err.Error(), "cluster") {
 		t.Errorf("got error %v", err)
 	}
-	if len(s.tried) != 9 {
-		t.Errorf("tried %d, want all 9", len(s.tried))
+	if len(s.tried) != 11 {
+		t.Errorf("tried %d, want all 11", len(s.tried))
 	}
 	if !strings.Contains(out, "| A secret | allowed | refused at make it: AccessDenied: not allowed on arn:aws:x:us-east-2:[account ID]:thing | **not as expected** |") || strings.Contains(out, id) {
 		t.Errorf("summary:\n%s", out)
@@ -91,7 +94,7 @@ func TestWithoutAFrontDoorItsRowIsLeftOut(t *testing.T) {
 		}
 	}
 	out, err := job(t, s, booking, "own")
-	if err != nil || len(s.tried) != 8 || strings.Contains(out, "shared listener") {
+	if err != nil || len(s.tried) != 10 || strings.Contains(out, "shared listener") {
 		t.Errorf("%v, tried %v", err, s.tried)
 	}
 	// Nor is a rule tried by itself where a refusal is expected.
