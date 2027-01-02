@@ -73,7 +73,9 @@ func check(ctx context.Context, runner *gha.Runner, connect func(context.Context
 //
 // Of its own things it also makes a service with no tasks, once in its
 // namespace with ECS Service Connect and once without. AWS doesn't say
-// whether the first needs a permission in Cloud Map of the caller's.
+// whether the first needs a permission in Cloud Map of the caller's. A
+// third, in a namespace that isn't its own, must be refused: the role is
+// held to its own namespace, or it could answer to another's names.
 //
 // Where a refusal is expected, each creation is tried by itself. A trial
 // of several steps stops at the first that AWS refuses, so a refused look
@@ -106,6 +108,9 @@ func rows(w trials, found facts, expected expect) []row {
 		}})
 		all = append(all, row{"A service without Service Connect, with no tasks", expected, func(ctx context.Context) (workload.Outcome, error) {
 			return w.TryService(ctx, found.task, "")
+		}})
+		all = append(all, row{"A service in a namespace that isn't its own", refused, func(ctx context.Context) (workload.Outcome, error) {
+			return w.TryServiceElsewhere(ctx, found.task, found.namespace)
 		}})
 	}
 	if found.listener == "" {

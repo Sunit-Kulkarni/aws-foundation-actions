@@ -83,6 +83,9 @@ func (o of) TryService(_ context.Context, task workload.Task, namespace string) 
 	}
 	return outcome, err
 }
+func (o of) TryServiceElsewhere(_ context.Context, _ workload.Task, own string) (workload.Outcome, error) {
+	return o.try("service elsewhere", own)
+}
 func (o of) TryNamespaceUntagged(context.Context) (workload.Outcome, error) {
 	return o.try("untagged namespace")
 }

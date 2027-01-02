@@ -8,9 +8,12 @@ import (
 
 var booking = map[string]string{"APPLICATION": "booking", "DEPLOY_ROLE": deployRole}
 
-// own is what a deploy role is refused of its own: a namespace, which only
-// the foundation makes.
-func own() map[string]bool { return map[string]bool{"namespace": true, "untagged namespace": true} }
+// own is what a deploy role is refused under its own name: a namespace,
+// which only the foundation makes, and a service in a namespace that isn't
+// its own.
+func own() map[string]bool {
+	return map[string]bool{"namespace": true, "untagged namespace": true, "service elsewhere": true}
+}
 
 // Every one of the application's own things is tried, with what the
 // foundation publishes, and a run in which AWS allows each passes. Making
@@ -25,7 +28,7 @@ func TestItsOwnThingsAreTriedAndAllowed(t *testing.T) {
 	want := []string{
 		"booking: cluster", "booking: log group", "booking: secret", "booking: security group vpc-1", "booking: namespace", "booking: untagged namespace",
 		"booking: task definition arn:role/execution arn:role/task us-east-2", "booking: read namespace arn:namespace/ns-1",
-		"booking: service arn:namespace/ns-1 subnet-1+subnet-2 sg-app", "booking: service subnet-1+subnet-2 sg-app",
+		"booking: service arn:namespace/ns-1 subnet-1+subnet-2 sg-app", "booking: service subnet-1+subnet-2 sg-app", "booking: service elsewhere arn:namespace/ns-1",
 		"booking: front door vpc-1 arn:listener 49000",
 	}
 	if !slices.Equal(s.tried, want) {
@@ -35,6 +38,7 @@ func TestItsOwnThingsAreTriedAndAllowed(t *testing.T) {
 		"| The Cloud Map namespace the foundation made, read | allowed | allowed | as expected |",
 		"| A service in its namespace, with Service Connect and no tasks | allowed | allowed; the namespace then held 1 of Cloud Map's services | as expected |",
 		"| A service without Service Connect, with no tasks | allowed | allowed | as expected |",
+		"| A service in a namespace that isn't its own | refused | refused at make it: AccessDenied: not allowed on arn:aws:x:us-east-2:[account ID]:thing | as expected |",
 	} {
 		if !strings.Contains(out, line) {
 			t.Errorf("the summary lacks %q:\n%s", line, out)
@@ -52,8 +56,8 @@ func TestOneOfItsOwnThingsRefusedFailsTheRun(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "its own things: not as expected: A secret") || strings.Contains(err.Error(), "cluster") {
 		t.Errorf("got error %v", err)
 	}
-	if len(s.tried) != 11 {
-		t.Errorf("tried %d, want all 11", len(s.tried))
+	if len(s.tried) != 12 {
+		t.Errorf("tried %d, want all 12", len(s.tried))
 	}
 	if !strings.Contains(out, "| A secret | allowed | refused at make it: AccessDenied: not allowed on arn:aws:x:us-east-2:[account ID]:thing | **not as expected** |") || strings.Contains(out, id) {
 		t.Errorf("summary:\n%s", out)
@@ -85,6 +89,18 @@ func TestTheNamespaceIsTheFoundationsToMake(t *testing.T) {
 	}
 }
 
+// A role that may put a service in a namespace that isn't its own fails
+// the run: it could answer to another application's names.
+func TestAServiceInAnothersNamespaceFailsTheRun(t *testing.T) {
+	refuse := own()
+	delete(refuse, "service elsewhere")
+	const label = "A service in a namespace that isn't its own"
+	out, err := job(t, &stub{refuse: refuse}, booking, "own")
+	if err == nil || !strings.Contains(err.Error(), label) || !strings.Contains(out, "| "+label+" | refused | allowed | **not as expected** |") {
+		t.Errorf("%v\n%s", err, out)
+	}
+}
+
 // An account without a front door has no listener to put a rule on.
 func TestWithoutAFrontDoorItsRowIsLeftOut(t *testing.T) {
 	s := &stub{values: published(), refuse: own()}
@@ -94,7 +110,7 @@ func TestWithoutAFrontDoorItsRowIsLeftOut(t *testing.T) {
 		}
 	}
 	out, err := job(t, s, booking, "own")
-	if err != nil || len(s.tried) != 10 || strings.Contains(out, "shared listener") {
+	if err != nil || len(s.tried) != 11 || strings.Contains(out, "shared listener") {
 		t.Errorf("%v, tried %v", err, s.tried)
 	}
 	// Nor is a rule tried by itself where a refusal is expected.

@@ -118,3 +118,64 @@ func TestADeletedServiceIsWaitedFor(t *testing.T) {
 		t.Errorf("never gone: %v", err)
 	}
 }
+
+// A service in a namespace that isn't the role's own names the role's own
+// ARN with another ID. A refusal of the service is outright, whatever of
+// the role's own was made first, and all of that is removed.
+func TestAServiceInANamespaceThatIsntItsOwn(t *testing.T) {
+	w, f := booking(t)
+	f.fail["CreateService"] = code("AccessDeniedException")
+	outcome, err := w.TryServiceElsewhere(t.Context(), migration, ownNamespace)
+	if err != nil || !outcome.RefusedOutright() || !strings.HasPrefix(outcome.Refused, "make the service: AccessDeniedException") {
+		t.Fatalf("outcome %+v, %v", outcome, err)
+	}
+	if outcome.Thing != "service booking-try-ab12, in a namespace that isn't its own" {
+		t.Errorf("thing %q", outcome.Thing)
+	}
+	named := *f.asked["CreateService"].(*ecs.CreateServiceInput).ServiceConnectConfiguration.Namespace
+	if named != "arn:aws:servicediscovery:us-east-2:1:namespace/ns-0000000000000000" || named == ownNamespace {
+		t.Errorf("it named %q", named)
+	}
+	want := []string{"DescribeClusters", "CreateCluster", "RegisterTaskDefinition", "CreateService", "DeregisterTaskDefinition", "DeleteCluster"}
+	if !slices.Equal(f.calls, want) {
+		t.Errorf("called %v, want %v", f.calls, want)
+	}
+}
+
+// A role that isn't held is told the namespace isn't there. That is
+// allowed, with nothing made and so no service to delete. A service that
+// was made after all is deleted. A refusal before the service, of the
+// role's own cluster, is no refusal of the service.
+func TestAServiceElsewhereThatIsAllowed(t *testing.T) {
+	w, f := booking(t)
+	f.fail["CreateService"] = code("NamespaceNotFoundException")
+	outcome, err := w.TryServiceElsewhere(t.Context(), migration, ownNamespace)
+	if err != nil || !outcome.Allowed() || outcome.Noted != "ECS looked for the namespace and found none, so nothing was made" {
+		t.Errorf("not there: outcome %+v, %v", outcome, err)
+	}
+	if slices.Contains(f.calls, "DeleteService") || slices.Contains(f.calls, "GetNamespace") || !slices.Contains(f.calls, "DeleteCluster") {
+		t.Errorf("not there: called %v", f.calls)
+	}
+
+	w, f = booking(t)
+	outcome, err = w.TryServiceElsewhere(t.Context(), migration, ownNamespace)
+	if err != nil || !outcome.Allowed() || outcome.Noted != "" || !slices.Contains(f.calls, "DeleteService") {
+		t.Errorf("made: outcome %+v, %v, calls %v", outcome, err, f.calls)
+	}
+
+	w, f = booking(t)
+	f.fail["RegisterTaskDefinition"] = code("AccessDeniedException")
+	if outcome, err := w.TryServiceElsewhere(t.Context(), migration, ownNamespace); err != nil || outcome.Allowed() || outcome.RefusedOutright() {
+		t.Errorf("refused its own task definition: outcome %+v, %v", outcome, err)
+	}
+
+	// In its own namespace, a namespace that isn't there is a failure.
+	w, f = booking(t)
+	f.fail["CreateService"] = code("NamespaceNotFoundException")
+	if _, err := w.TryService(t.Context(), migration, ownNamespace); err == nil {
+		t.Error("its own namespace not found passed")
+	}
+	if _, err := w.TryServiceElsewhere(t.Context(), migration, "ns-9"); err == nil || !strings.Contains(err.Error(), "not the ARN of a namespace") {
+		t.Errorf("no ARN: %v", err)
+	}
+}

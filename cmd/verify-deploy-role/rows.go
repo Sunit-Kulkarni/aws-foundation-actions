@@ -18,6 +18,7 @@ type trials interface {
 	TryNamespaceUntagged(context.Context) (workload.Outcome, error)
 	ReadNamespace(ctx context.Context, arn string) (workload.Outcome, error)
 	TryService(ctx context.Context, task workload.Task, namespace string) (workload.Outcome, error)
+	TryServiceElsewhere(ctx context.Context, task workload.Task, own string) (workload.Outcome, error)
 	TryTaskDefinition(context.Context, workload.Task) (workload.Outcome, error)
 	TryFrontDoor(ctx context.Context, vpc, listener string, priority int32) (workload.Outcome, error)
 	TryClusterUnseen(context.Context) (workload.Outcome, error)
