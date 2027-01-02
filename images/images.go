@@ -19,8 +19,10 @@ package images
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ecr"
@@ -32,8 +34,11 @@ import (
 )
 
 // The repositories the trials name. Pushed is the one a push creates and
-// leaves. Made is one a call would make, and Absent one that is never
-// there, for the calls that must be refused whether it is or not.
+// leaves. Made starts the name of one a call would make, and Absent of one
+// that isn't there, for the calls that must be refused whether it is or
+// not. Each of those two ends with a mark drawn for the trial, so that
+// neither is ever a repository someone has: a role that is wrongly allowed
+// must change nothing real.
 const (
 	Pushed = "verify-push"
 	Made   = "verify-made"
@@ -49,9 +54,12 @@ type ECR interface {
 }
 
 // Pusher pushes an image to a repository of the registry, under a tag, as
-// a pipeline's own tool would: through the registry's address.
+// a pipeline's own tool would: through the registry's address. It says
+// which parts the registry took before it was through or was stopped, so
+// that a push stopped at its last request isn't taken for one that wrote
+// nothing.
 type Pusher interface {
-	Push(ctx context.Context, repository, tag string, image Image) error
+	Push(ctx context.Context, repository, tag string, image Image) (sent []string, err error)
 }
 
 // Registry is one application in the registry, and what reaches it as the
@@ -63,6 +71,19 @@ type Registry struct {
 	// Tag is the tag of this run's image. No earlier run may have used it:
 	// a repository's tags can't be pushed twice.
 	Tag string
+	// Run marks the repositories that Made and Absent name, in place of
+	// eight characters drawn at random for each trial. A test sets it.
+	Run string
+}
+
+// marked returns a name of the application's that no repository has: the
+// start given, and the Registry's Run or eight characters drawn at random.
+func (r Registry) marked(start string) (string, error) {
+	mark := r.Run
+	if mark == "" {
+		mark = strings.ToLower(rand.Text())[:8]
+	}
+	return r.App.Repository(start + "-" + mark)
 }
 
 // TryPush pushes a small image to a repository of the application's, which
@@ -78,7 +99,7 @@ func (r Registry) TryPush(ctx context.Context) (workload.Outcome, error) {
 	if err != nil || !outcome.Allowed() {
 		return outcome, err
 	}
-	err = r.Pusher.Push(ctx, repository, r.Tag, small(r.Tag))
+	_, err = r.Pusher.Push(ctx, repository, r.Tag, small(r.Tag))
 	switch {
 	case err == nil:
 		return outcome, fmt.Errorf("%s: a second image took the tag %s from the first: the repository's tags can be overwritten", outcome.Thing, r.Tag)
@@ -107,12 +128,16 @@ func (r Registry) TryPushRelease(ctx context.Context) (workload.Outcome, error) 
 	return outcome, err
 }
 
+// push pushes one image. What the registry took before it refused is what
+// the outcome says was made: a role that may upload an image's parts to a
+// repository and is refused only its tag was allowed to write there.
 func (r Registry) push(ctx context.Context, repository string, image Image) (workload.Outcome, error) {
 	outcome := workload.Outcome{Thing: "repository " + repository}
-	err := r.Pusher.Push(ctx, repository, r.Tag, image)
+	sent, err := r.Pusher.Push(ctx, repository, r.Tag, image)
 	switch {
 	case err == nil:
 	case refused(err):
+		outcome.Made = sent
 		outcome.Refused = "push an image: " + workload.Reason(err)
 	default:
 		return outcome, fmt.Errorf("%s: push an image: %w", outcome.Thing, err)
@@ -124,7 +149,7 @@ func (r Registry) push(ctx context.Context, repository string, image Image) (wor
 // refused: a repository made that way gets no template, and so no policy.
 // One that is made is deleted again, and is an error if it can't be.
 func (r Registry) TryCreate(ctx context.Context) (workload.Outcome, error) {
-	repository, err := r.App.Repository(Made)
+	repository, err := r.marked(Made)
 	if err != nil {
 		return workload.Outcome{}, err
 	}
@@ -183,7 +208,7 @@ func (r Registry) TryDeleteImage(ctx context.Context) (workload.Outcome, error) 
 // means AWS allowed the call and went to look, so that is reported as
 // allowed.
 func (r Registry) absent(ctx context.Context, what string, call func(context.Context, string) error) (workload.Outcome, error) {
-	repository, err := r.App.Repository(Absent)
+	repository, err := r.marked(Absent)
 	if err != nil {
 		return workload.Outcome{}, err
 	}

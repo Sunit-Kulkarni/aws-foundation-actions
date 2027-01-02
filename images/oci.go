@@ -69,24 +69,32 @@ func kept(err error) bool {
 }
 
 // Push implements Pusher: it signs in, uploads the layer and the config,
-// and then the manifest under the tag.
-func (o OCI) Push(ctx context.Context, repository, tag string, image Image) error {
+// and then the manifest under the tag. It returns the parts the registry
+// took.
+func (o OCI) Push(ctx context.Context, repository, tag string, image Image) ([]string, error) {
 	token, err := o.Tokens.GetAuthorizationToken(ctx, &ecr.GetAuthorizationTokenInput{})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if len(token.AuthorizationData) == 0 {
-		return errors.New("AWS gave no token for the registry")
+		return nil, errors.New("AWS gave no token for the registry")
 	}
 	pass := "Basic " + aws.ToString(token.AuthorizationData[0].AuthorizationToken)
 	base := "https://" + o.Address + "/v2/" + repository
-	for _, blob := range [][]byte{image.Layer, image.Config} {
-		if err := o.upload(ctx, pass, base, blob); err != nil {
-			return err
+	var sent []string
+	for _, part := range []struct {
+		what string
+		blob []byte
+	}{{"upload the layer", image.Layer}, {"upload the config", image.Config}} {
+		if err := o.upload(ctx, pass, base, part.blob); err != nil {
+			return sent, err
 		}
+		sent = append(sent, part.what)
 	}
-	_, err = o.send(ctx, pass, http.MethodPut, base+"/manifests/"+tag, manifestType, image.manifest(), http.StatusCreated)
-	return err
+	if _, err = o.send(ctx, pass, http.MethodPut, base+"/manifests/"+tag, manifestType, image.manifest(), http.StatusCreated); err != nil {
+		return sent, err
+	}
+	return append(sent, "tag the image"), nil
 }
 
 // upload sends one part of an image: it opens an upload, and sends the
@@ -116,6 +124,10 @@ func (o OCI) upload(ctx context.Context, pass, base string, blob []byte) error {
 
 // send makes one request, and returns the answer's headers if its status
 // is the one wanted. Any other status is an Answer.
+//
+// It follows no redirect: the request carries the job's token, and a
+// redirect would be followed before anything here saw where it led. A
+// registry that redirects is answered with an Answer of that status.
 func (o OCI) send(ctx context.Context, pass, method, to, contentType string, body []byte, want int) (http.Header, error) {
 	request, err := http.NewRequestWithContext(ctx, method, to, bytes.NewReader(body))
 	if err != nil {
@@ -125,7 +137,9 @@ func (o OCI) send(ctx context.Context, pass, method, to, contentType string, bod
 	if contentType != "" {
 		request.Header.Set("Content-Type", contentType)
 	}
-	response, err := o.HTTP.Do(request)
+	client := *o.HTTP
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	response, err := client.Do(request)
 	if err != nil {
 		// The error of a request names its address, and the address the
 		// account: only what went wrong is kept.

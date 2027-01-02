@@ -93,10 +93,10 @@ Trials of what the role that pushes an application's images may do in the regist
 | --- | --- |
 | `TryPush` | Pushes a small image to `<name>/verify-push`, which the push creates, then another under the same tag, which must be turned away |
 | `TryPushRelease` | Pushes to `<name>/release/verify-push` |
-| `TryCreate` | Makes `<name>/verify-made` by a call, and deletes it |
-| `TrySetPolicy`, `TryDeleteRepository`, `TryDeleteImage` | One call each on `<name>/verify-absent`, which is never there |
+| `TryCreate` | Makes `<name>/verify-made-<mark>` by a call, and deletes it |
+| `TrySetPolicy`, `TryDeleteRepository`, `TryDeleteImage` | One call each on `<name>/verify-absent-<mark>`, which isn't there: the mark is drawn at random |
 
 - **The push leaves the repository and the image.** The role can't delete them. It is the same repository and image every time.
-- **`OCI` pushes through the registry's address,** with the requests any tool that pushes makes, and sends the job's token nowhere else.
+- **`OCI` pushes through the registry's address,** with the requests any tool that pushes makes. It sends the job's token nowhere else, follows no redirect, and says which parts the registry took before a refusal.
 
 Tests use fakes. None of it has run against AWS.

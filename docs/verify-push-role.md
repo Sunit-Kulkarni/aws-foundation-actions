@@ -41,7 +41,7 @@ The job's summary gets a table of what was tried, what was expected and what was
 | --- | --- |
 | `sign-in` | The sign-in ended as expected, and a job that was let in is the role it asked for |
 | `push` | A small image is pushed to `<application>/verify-push`, through the registry's dual-stack address, and a second image under the same tag is turned away. Under its own name the role is also refused: a push under `<application>/release/`, a repository made by a call, a repository's policy set, a repository deleted, an image deleted |
-| `push-refusals` | The same six under another application's name are all refused, the push before anything is uploaded |
+| `push-refusals` | The same six under another application's name are all refused, the push before anything is uploaded: a push whose parts were taken and whose tag was refused fails the row |
 
 The push is made with the requests every tool that pushes an image makes, not with AWS's client, so that what is tried is what a pipeline does.
 
@@ -51,7 +51,7 @@ The image is pushed with this run's session as its tag, `verify-<run>-<attempt>`
 
 **One repository, `<application>/verify-push`, with one small image and a tag for each run.** The role can't delete what it pushed, so this check can't either. Someone with wider access deletes the repository when it is no longer wanted; the next run makes it again. A repository takes 1,000 tags for one image, which is that many runs.
 
-Nothing else: the three calls that must be refused name a repository that is never there, `<application>/verify-absent`, so a role that is wrongly allowed changes nothing. A role wrongly allowed to make a repository by a call makes `<application>/verify-made` and deletes it; if it can't, the run fails and names it.
+Nothing else: the three calls that must be refused name a repository that isn't there, `<application>/verify-absent-<eight characters>`, drawn at random for each call, so a role that is wrongly allowed changes nothing real. A role wrongly allowed to make a repository by a call makes `<application>/verify-made-<eight characters>` and deletes it; if it can't, the run fails and names it.
 
 ## What a green run doesn't show
 
@@ -71,6 +71,7 @@ Nothing else: the three calls that must be refused name a repository that is nev
 
 - **A run that expects a refusal still needs the role,** as for [verify-deploy-role](verify-deploy-role.md#what-a-caller-must-know).
 - **It holds the concurrency group `foundation-<application>-images`.**
+- **No redirect is followed.** A registry that answers a push with one fails the row: the request carries the job's token.
 - **The role's ARN is a secret of the caller's.** The foundation publishes it as a parameter in the account that holds the images, which a job can't read before it has signed in there.
 - **It checks out this repository** to run its own code. See [how a reusable workflow finds its own code](architecture.md#how-a-reusable-workflow-finds-its-own-code).
 
