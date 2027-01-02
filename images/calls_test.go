@@ -11,9 +11,6 @@ import (
 	"github.com/Sunit-Kulkarni/aws-foundation-actions/workload"
 )
 
-// A role that may upload an image's parts to a repository and is refused
-// only at its tag was allowed to write there. That is no refusal outright,
-// so a row that expects another application's push to be refused fails.
 // The repositories that a call makes, or that must not be there, are named
 // with a mark drawn for each trial: a fixed name could be a repository
 // someone has, which a role that is wrongly allowed would change.
@@ -34,11 +31,6 @@ func TestTheNamesThatMustBeFreeAreDrawnForEachTrial(t *testing.T) {
 	}
 }
 
-// The push goes to the one repository the trial keeps to, under the run's
-// tag, and a second, different image under the same tag must be turned
-// away.
-// A registry that lets the second image take the tag has tags that move:
-// that fails the trial whatever was expected of it.
 // A repository that a call made is deleted again, and is an error that
 // names it if it can't be.
 func TestARepositoryMadeByACall(t *testing.T) {

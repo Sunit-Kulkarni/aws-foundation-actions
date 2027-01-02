@@ -40,7 +40,7 @@ The job's summary gets a table of what was tried, what was expected and what was
 | Step | Passes when |
 | --- | --- |
 | `sign-in` | The sign-in ended as expected, and a job that was let in is the role it asked for |
-| `push` | A small image is pushed to `<application>/verify-push`, through the registry's dual-stack address, and a second image under the same tag is turned away. Under its own name the role is also refused: a push under `<application>/release/`, a repository made by a call, a repository's policy set, and the repository it just pushed to, or an image in it, deleted |
+| `push` | A small image is pushed to `<application>/verify-push`, through the registry's dual-stack address, and a second image under the same tag is turned away: afterwards the tag must still name the first image, which is read from the registry. Under its own name the role is also refused: a push under `<application>/release/`, a repository made by a call, a repository's policy set, and the repository it just pushed to, or an image in it, deleted |
 | `push-refusals` | The same six under another application's name are all refused, the push before anything is uploaded: a push whose parts were taken and whose tag was refused fails the row |
 
 The push is made with the requests every tool that pushes an image makes, not with AWS's client, so that what is tried is what a pipeline does: it looks for each part, uploads what the repository lacks, and tags the image.
@@ -51,11 +51,11 @@ The image is pushed with this run's session as its tag, `verify-<run>-<attempt>`
 
 **One repository, `<application>/verify-push`, with one small image and a tag for each run.** The role can't delete what it pushed, so this check can't either. Someone with wider access deletes the repository when it is no longer wanted; the next run makes it again. A repository takes 1,000 tags for one image, which is that many runs.
 
-Nothing else. A call that must be refused is made so that a role wrongly allowed changes nothing:
+Nothing else. A call that must be refused is made so that a role wrongly allowed changes nothing of anyone's:
 
 | Call | Made on | If it is allowed |
 | --- | --- | --- |
-| Delete a repository | `<application>/verify-push`, without force | AWS says it holds an image, and deletes nothing |
+| Delete a repository | `<application>/verify-push`, without force | AWS says it holds an image, and deletes nothing. If a push made the repository and stored no image, that empty repository is deleted: the check's own |
 | Delete an image | `<application>/verify-push`, by a tag no run pushes | Nothing has that tag |
 | Set a policy | `<application>/verify-absent-<eight characters>`, drawn at random | There is no such repository |
 | Make a repository | `<application>/verify-made-<eight characters>`, drawn at random | It is deleted again; if it can't be, the run fails and names it |
@@ -73,7 +73,8 @@ Nothing else. A call that must be refused is made so that a role wrongly allowed
 
 - **What a push needs for the registry to make the repository.** If the role lacks it, the first row fails and says what the registry answered.
 - **How the registry answers a push to a repository that isn't there and can't be made,** under another application's name. A refusal is expected. If the registry says instead that the repository doesn't exist, the row fails though the role is right, and the check is changed.
-- **How the registry turns away a tag that is taken.** The check takes the code `TAG_INVALID`, or an answer that says the repository is immutable.
+- **How the registry turns away a tag that is taken.** The check doesn't depend on it: it reads which image the tag names afterwards. The row shows the registry's answer.
+- **That a tag can be read with a `HEAD` request,** and that the registry names the image in `Docker-Content-Digest`.
 - **That the registry takes an upload sent whole,** in one request after it is opened.
 
 ## What a caller must know

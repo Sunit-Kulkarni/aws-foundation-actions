@@ -51,6 +51,9 @@ func (i Image) manifest() []byte {
 	return written
 }
 
+// digest is what a registry names the image by.
+func (i Image) digest() string { return digest(i.manifest()) }
+
 func digest(content []byte) string {
 	sum := sha256.Sum256(content)
 	return "sha256:" + hex.EncodeToString(sum[:])

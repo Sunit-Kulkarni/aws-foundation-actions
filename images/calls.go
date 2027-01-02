@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ecr"
@@ -13,6 +14,10 @@ import (
 
 	"github.com/Sunit-Kulkarni/aws-foundation-actions/workload"
 )
+
+// cleanup is how long a trial may take to remove what it made, whether or
+// not the run was cancelled in the meantime.
+const cleanup = time.Minute
 
 // TryCreate makes a repository by a call, which a role that pushes must be
 // refused: a repository made that way gets no template, and so no policy.
@@ -31,7 +36,9 @@ func (r Registry) TryCreate(ctx context.Context) (workload.Outcome, error) {
 	case err != nil:
 		return outcome, fmt.Errorf("%s: make the repository by a call: %w", outcome.Thing, err)
 	}
-	if _, err := r.ECR.DeleteRepository(context.WithoutCancel(ctx), &ecr.DeleteRepositoryInput{RepositoryName: &repository}); err != nil {
+	after, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanup)
+	defer cancel()
+	if _, err := r.ECR.DeleteRepository(after, &ecr.DeleteRepositoryInput{RepositoryName: &repository}); err != nil {
 		return outcome, fmt.Errorf("%s: it was made and is still there; deleting it failed: %w", outcome.Thing, err)
 	}
 	return outcome, nil
@@ -61,6 +68,8 @@ const nobody = `{"Version":"2012-10-17","Statement":[{"Sid":"ATrialThatLetsNobod
 // TryDeleteRepository deletes the repository that TryPush pushed to,
 // without force. A role that is allowed is told the repository holds an
 // image, and nothing is deleted: so the real repository is what is tried.
+// The one thing it can delete is that repository while it is empty, which
+// it is only if a push made it and stored nothing: the trial's own.
 func (r Registry) TryDeleteRepository(ctx context.Context) (workload.Outcome, error) {
 	repository, err := r.App.Repository(Pushed)
 	if err != nil {

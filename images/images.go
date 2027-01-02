@@ -54,6 +54,8 @@ type ECR interface {
 // nothing.
 type Pusher interface {
 	Push(ctx context.Context, repository, tag string, image Image) (sent []string, err error)
+	// Named returns the digest of the image that a tag names.
+	Named(ctx context.Context, repository, tag string) (digest string, err error)
 }
 
 // Registry is one application in the registry, and what reaches it as the

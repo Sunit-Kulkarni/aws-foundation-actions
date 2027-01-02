@@ -25,7 +25,7 @@ A check of the role an application pushes its images with.
 
 ### Not run against AWS
 
-- **Any of it.** What a push needs for the registry to make the repository, how the registry answers a push it won't make a repository for, and how it turns away a tag that is taken, are each AWS's to show at the first run.
+- **Any of it.** What a push needs for the registry to make the repository, how the registry answers a push it won't make a repository for, and whether a tag can be read as the check reads it, are each AWS's to show at the first run.
 
 ## v0.5.0
 

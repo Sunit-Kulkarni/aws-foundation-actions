@@ -68,6 +68,17 @@ func TestAPushSaysWhatItWrote(t *testing.T) {
 	}
 }
 
+// What a tag names is read from the registry, with the job's token.
+func TestTheImageATagNamesIsRead(t *testing.T) {
+	r := &registry{has: true}
+	if named, err := serve(t, r).Named(t.Context(), "x/y", "run-7"); err != nil || named != "sha256:named" || !slices.Equal(r.requests, []string{"HEAD /v2/x/y/manifests/run-7"}) {
+		t.Errorf("Named() = %q, %v, after %v", named, err, r.requests)
+	}
+	if _, err := serve(t, &registry{}).Named(t.Context(), "x/y", "run-7"); err == nil {
+		t.Error("a tag that isn't there was read")
+	}
+}
+
 // The image is the same every time, and another with a note.
 func TestTheSmallImageIsAlwaysTheSame(t *testing.T) {
 	first, again, noted := small("").manifest(), small("").manifest(), small("run-7").manifest()
@@ -80,13 +91,13 @@ func TestTheSmallImageIsAlwaysTheSame(t *testing.T) {
 }
 
 // What the registry refuses is an answer with its code and its reason, and
-// tells a refusal from a tag that is kept and from anything else.
+// tells a refusal from anything else.
 func TestTheRegistrysAnswerIsRead(t *testing.T) {
 	denial := `{"errors":[{"code":"DENIED","message":"User: arn:aws:sts::1:assumed-role/r/s is not authorized to perform: ecr:InitiateLayerUpload on resource: arn:aws:ecr:us-east-2:1:repository/x/y"}]}`
 	r := &registry{deny: map[string]string{"POST /v2/x/y/blobs/uploads/": denial}}
 	_, err := serve(t, r).Push(t.Context(), "x/y", "run-7", small(""))
 	var answer *Answer
-	if !errors.As(err, &answer) || answer.Status != 403 || answer.Code != "DENIED" || !refused(err) || kept(err) {
+	if !errors.As(err, &answer) || answer.Status != 403 || answer.Code != "DENIED" || !refused(err) {
 		t.Fatalf("a denial: %v", err)
 	}
 	if want := "the registry answered 403 DENIED: not allowed ecr:InitiateLayerUpload on arn:aws:ecr:us-east-2:1:repository/x/y"; err.Error() != want {
@@ -102,7 +113,7 @@ func TestTheRegistrysAnswerIsRead(t *testing.T) {
 	if !refused(err) || !slices.Equal(sent, all[:4]) || err.Error() != "the registry answered 403 Forbidden" {
 		t.Errorf("a bare 403 at the tag: %v, after %v", err, sent)
 	}
-	if !kept(taken) || refused(taken) || kept(shut) || refused(errBroken) || kept(errBroken) || !refused(denied) {
+	if refused(taken) || !refused(shut) || refused(errBroken) || !refused(denied) {
 		t.Error("the answers aren't told apart")
 	}
 }

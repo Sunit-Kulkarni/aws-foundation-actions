@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"strings"
 
 	"github.com/aws/smithy-go"
 
@@ -38,14 +37,6 @@ func refused(err error) bool {
 		return answered.Status == http.StatusForbidden || answered.Code == "DENIED"
 	}
 	return workload.Refused(err)
-}
-
-// kept says whether the registry turned an image away because its tag is
-// taken and can't be moved.
-func kept(err error) bool {
-	var answered *Answer
-	return errors.As(err, &answered) && !refused(err) &&
-		(answered.Code == "TAG_INVALID" || strings.Contains(answered.Message, "immutable"))
 }
 
 // read makes an Answer of a response the registry gave in place of the one

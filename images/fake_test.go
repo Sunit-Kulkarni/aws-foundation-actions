@@ -35,6 +35,17 @@ type fake struct {
 	// sent is what the first push says the registry took, and sentAgain
 	// the second.
 	sent, sentAgain []string
+	// first is the digest of the first image pushed, which the tag names
+	// unless moved says it names another.
+	first string
+	moved bool
+}
+
+func (f *fake) Named(_ context.Context, repository, _ string) (string, error) {
+	if f.moved {
+		return "sha256:another", f.answer("Named", repository)
+	}
+	return f.first, f.answer("Named", repository)
 }
 
 func (f *fake) answer(call, repository string) error {
@@ -46,6 +57,9 @@ func (f *fake) Push(_ context.Context, repository, tag string, image Image) ([]s
 	f.pushed = append(f.pushed, repository+":"+tag)
 	f.distinct = append(f.distinct, string(image.manifest()) != f.last)
 	f.last = string(image.manifest())
+	if len(f.pushed) == 1 {
+		f.first = image.digest()
+	}
 	if len(f.pushed) > 1 {
 		return f.sentAgain, f.answer("PushAgain", repository)
 	}

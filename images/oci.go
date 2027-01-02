@@ -1,13 +1,10 @@
 package images
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/url"
-	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ecr"
@@ -36,13 +33,8 @@ type OCI struct {
 	Transport http.RoundTripper
 }
 
-// patience is how long one request may take.
-const patience = time.Minute
-
-// Push implements Pusher: it signs in, sends the layer and the config if
-// the repository doesn't have them, and then the manifest under the tag.
-// It returns every request that wrote, in order, as far as it got.
-func (o OCI) Push(ctx context.Context, repository, tag string, image Image) ([]string, error) {
+// signIn trades the job's credentials for the registry's token.
+func (o OCI) signIn(ctx context.Context) (*pushing, error) {
 	token, err := o.Tokens.GetAuthorizationToken(ctx, &ecr.GetAuthorizationTokenInput{})
 	if err != nil {
 		return nil, err
@@ -50,7 +42,17 @@ func (o OCI) Push(ctx context.Context, repository, tag string, image Image) ([]s
 	if len(token.AuthorizationData) == 0 {
 		return nil, errors.New("AWS gave no token for the registry")
 	}
-	p := &pushing{OCI: o, pass: "Basic " + aws.ToString(token.AuthorizationData[0].AuthorizationToken)}
+	return &pushing{OCI: o, pass: "Basic " + aws.ToString(token.AuthorizationData[0].AuthorizationToken)}, nil
+}
+
+// Push implements Pusher: it signs in, sends the layer and the config if
+// the repository doesn't have them, and then the manifest under the tag.
+// It returns every request that wrote, in order, as far as it got.
+func (o OCI) Push(ctx context.Context, repository, tag string, image Image) ([]string, error) {
+	p, err := o.signIn(ctx)
+	if err != nil {
+		return nil, err
+	}
 	base := "https://" + o.Address + "/v2/" + repository
 	for _, part := range []struct {
 		what string
@@ -64,12 +66,17 @@ func (o OCI) Push(ctx context.Context, repository, tag string, image Image) ([]s
 	return p.took, err
 }
 
-// pushing is one push: the job's token, and each request of it that the
-// registry took and that wrote something.
-type pushing struct {
-	OCI
-	pass string
-	took []string
+// Named implements Pusher: it asks the registry which image the tag names.
+func (o OCI) Named(ctx context.Context, repository, tag string) (string, error) {
+	p, err := o.signIn(ctx)
+	if err != nil {
+		return "", err
+	}
+	answer, err := p.send(ctx, "", http.MethodHead, "https://"+o.Address+"/v2/"+repository+"/manifests/"+tag, "", nil, http.StatusOK)
+	if err != nil {
+		return "", err
+	}
+	return answer.Get("Docker-Content-Digest"), nil
 }
 
 // upload sends one part of an image, unless the repository has it: any
@@ -99,47 +106,4 @@ func (p *pushing) upload(ctx context.Context, base, what string, blob []byte) er
 	to.RawQuery = query.Encode()
 	_, err = p.send(ctx, "upload "+what, http.MethodPut, to.String(), "application/octet-stream", blob, http.StatusCreated)
 	return err
-}
-
-// send makes one request with the job's token, and returns the answer's
-// headers if its status is the one wanted. Any other status is an Answer,
-// a redirect among them: none is followed, since Go would send the token
-// along before anything here saw where it led.
-//
-// wrote names a request that writes, and is noted once the registry took
-// it. Every request goes through here, so what a push wrote is whatever
-// was noted, however far the push got.
-func (p *pushing) send(ctx context.Context, wrote, method, to, contentType string, body []byte, want int) (http.Header, error) {
-	request, err := http.NewRequestWithContext(ctx, method, to, bytes.NewReader(body))
-	if err != nil {
-		return nil, err
-	}
-	if request.URL.Scheme != "https" || request.URL.Host != p.Address {
-		return nil, errors.New("the registry asked for a request to another address, which wasn't sent: it would carry the job's token")
-	}
-	request.Header.Set("Authorization", p.pass)
-	if contentType != "" {
-		request.Header.Set("Content-Type", contentType)
-	}
-	client := http.Client{Transport: p.Transport, Timeout: patience, CheckRedirect: func(*http.Request, []*http.Request) error {
-		return http.ErrUseLastResponse
-	}}
-	response, err := client.Do(request)
-	if err != nil {
-		// The error of a request names its address, and the address the
-		// account: only what went wrong is kept.
-		var wrapped *url.Error
-		if errors.As(err, &wrapped) {
-			err = wrapped.Err
-		}
-		return nil, fmt.Errorf("reach the registry: %w", err)
-	}
-	defer func() { _ = response.Body.Close() }()
-	if response.StatusCode != want {
-		return nil, read(response)
-	}
-	if wrote != "" {
-		p.took = append(p.took, wrote)
-	}
-	return response.Header, nil
 }

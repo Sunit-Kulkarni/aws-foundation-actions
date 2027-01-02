@@ -91,7 +91,7 @@ Trials of what the role that pushes an application's images may do in the regist
 
 | Trial | Does |
 | --- | --- |
-| `TryPush` | Pushes a small image to `<name>/verify-push`, which the push creates, then another under the same tag, which must be turned away |
+| `TryPush` | Pushes a small image to `<name>/verify-push`, which the push creates, then another under the same tag, which must be turned away, and reads that the tag still names the first |
 | `TryPushRelease` | Pushes to `<name>/release/verify-push` |
 | `TryCreate` | Makes `<name>/verify-made-<mark>` by a call, and deletes it |
 | `TrySetPolicy` | One call on `<name>/verify-absent-<mark>`, which isn't there: the mark is drawn at random |

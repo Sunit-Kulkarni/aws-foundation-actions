@@ -50,6 +50,7 @@ func (r *registry) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 	}
 	switch {
 	case request.Method == http.MethodHead && r.has:
+		w.Header().Set("Docker-Content-Digest", "sha256:named")
 		w.WriteHeader(http.StatusOK)
 	case request.Method == http.MethodHead:
 		w.WriteHeader(http.StatusNotFound)
