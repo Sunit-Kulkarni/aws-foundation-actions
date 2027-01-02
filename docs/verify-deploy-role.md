@@ -2,7 +2,7 @@
 
 Checks the role an application's pipeline deploys with: that the job is let in or kept out as expected, that the role is allowed the application's own things, and that it is refused another application's.
 
-**Status:** run against AWS from an application's repository, with `v0.3.0`: the sign-in, each of the role's own things, the namespace the foundation made, and each refusal. Not yet shown there: the tasks, and a sign-in that is refused.
+**Status:** run against AWS from an application's repository, with `v0.4.1`: the sign-in, each of the role's own things, the namespace the foundation made, a service with no tasks in it, and each refusal. A sign-in from a branch and one from another repository were refused. Not yet shown there: the tasks, and a sign-in that is refused.
 
 ## Calling it
 
@@ -14,7 +14,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: <owner>/aws-foundation-actions/.github/workflows/verify-deploy-role.yml@19babaa96ec08765a1fd8acc039dfc74abc5f346 # v0.3.0
+    uses: <owner>/aws-foundation-actions/.github/workflows/verify-deploy-role.yml@b4c1a86d1947fb6ac1f3534cbb9fb5003ab19935 # v0.4.1
     with:
       application: <name>
       environment: staging
